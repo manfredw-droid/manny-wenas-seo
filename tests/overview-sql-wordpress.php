@@ -3,10 +3,10 @@
  * SEO Overview: the SQL behind "no SEO title / description / keyphrase set" equals MWSEO_Meta::get(),
  * and the list query paginates, filters and orders correctly.
  *
- *   php tests/overview-sql-wordpress.php /disposable/site/wp-load.php [none|rank|yoast]
+ *   php tests/overview-sql-wordpress.php /disposable/site/wp-load.php [none|rank|yoast|both]
  *
  * The mode defines the constant that makes another SEO plugin "active" before WordPress loads, so the
- * three branches of get() are each tested: no other plugin, Rank Math active, Yoast active (deferring).
+ * branches of get() are each tested: no other plugin, Rank Math active, Yoast active (deferring), both active.
  * Run it once per mode.
  *
  * Requires real WordPress with the Manny plugin activated on a DISPOSABLE site: a solstice_ table prefix,
@@ -16,10 +16,14 @@
  * Contract: values as the plugins write them (plain strings, NULL and empty included). PHP-serialized
  * values are out of contract, as for the Cornerstone rule.
  */
+if ( 'cli' !== PHP_SAPI || empty( $argv[1] ) ) {
+	exit( "This test runs from the command line on a disposable site only.\n" );
+}
 $mode = isset( $argv[2] ) ? $argv[2] : 'none';
-if ( 'rank' === $mode ) {
+if ( 'rank' === $mode || 'both' === $mode ) {
 	define( 'RANK_MATH_VERSION', '99.0' );
-} elseif ( 'yoast' === $mode ) {
+}
+if ( 'yoast' === $mode || 'both' === $mode ) {
 	define( 'WPSEO_VERSION', '99.0' );
 }
 require $argv[1];
@@ -86,6 +90,9 @@ function ov_seed( array $specs, $offset ) {
 		}
 		$wpdb->query( "INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) VALUES " . implode( ',', $vals ) );
 	}
+	// Statistics refresh in the background after bulk inserts; until then the optimizer plans for tiny tables.
+	// A real site's statistics are current, so the test makes them current too.
+	$wpdb->query( "ANALYZE TABLE {$wpdb->posts}, {$wpdb->postmeta}" );
 	return $ids;
 }
 function ov_label( $v ) {
@@ -182,13 +189,26 @@ foreach ( $field_defs as $field => $def ) {
 				$labels[] = "$field dup key $dup_key " . ov_label( $pair[0] ) . ',' . ov_label( $pair[1] ) . " ($mode_other)";
 			}
 		}
-		// A key that differs only in letter case is a different key for get().
-		$specs[]  = array( array( array( strtoupper( $def[0] ), 'x' ) ), 0, 'post', 'publish' );
-		$labels[] = "$field upper-case own key only";
-		$specs[]  = array( array( array( ucfirst( $def[1] ), 'x' ) ), 0, 'post', 'publish' );
-		$labels[] = "$field capitalised Yoast key only";
-		$specs[]  = array( array( array( strtoupper( $def[2] ), 'x' ) ), 0, 'post', 'publish' );
-		$labels[] = "$field upper-case Rank Math key only";
+		// A key that differs only in letter case, or by a trailing space, is a different key for get().
+		// (A PAD SPACE collation would treat 'key ' as equal to 'key' without a binary comparison.)
+		foreach ( 0 === $dup_key ? array( 0, 1, 2 ) : array() as $k ) {
+			$key     = $def[ $k ];
+			$variant = '_' === $key[0] ? '_' . strtoupper( $key[1] ) . substr( $key, 2 ) : strtoupper( $key[0] ) . substr( $key, 1 );
+			$cases   = array(
+				'case variant only'                  => array( array( $variant, 'x' ) ),
+				'trailing space only'                => array( array( $key . ' ', 'x' ) ),
+				'upper-case whole key only'          => array( array( strtoupper( $key ), 'x' ) ),
+				'variant filled, exact empty'        => array( array( $variant, 'x' ), array( $key, '' ) ),
+				'variant filled, exact filled'       => array( array( $variant, 'x' ), array( $key, 'x' ) ),
+				'exact empty, variant filled'        => array( array( $key, '' ), array( $variant, 'x' ) ),
+				'trailing space filled, exact empty' => array( array( $key . ' ', 'x' ), array( $key, '' ) ),
+				'exact empty, trailing space filled' => array( array( $key, '' ), array( $key . ' ', 'x' ) ),
+			);
+			foreach ( $cases as $name => $rows ) {
+				$specs[]  = array( $rows, 0, 'post', 'publish' );
+				$labels[] = "$field key $k: $name";
+			}
+		}
 	}
 }
 $ids = ov_seed( $specs, $offset );
@@ -276,6 +296,9 @@ function ov_all_pages( array $req ) {
 		if ( null === $first ) {
 			$first = $r['total'];
 		}
+		if ( $r['paged'] < $p ) {
+			break; // Past the end the query now returns the last page again; that is not a new page.
+		}
 		foreach ( $r['rows'] as $row ) {
 			$all[] = (int) $row->ID;
 		}
@@ -324,6 +347,60 @@ ov_check( '' === $req['post_type'] && 'publish' === $req['post_status'] && array
 $req = MWSEO_Overview::parse_request( array( 'per_page' => 0, 'paged' => 'x' ) );
 ov_check( 25 === $req['per_page'] && 1 === $req['paged'], 'request: defaults 25 per page, page 1' );
 
+// ---- 3b. Shown value and shown source with conflicting values ---------------------------------------
+// Expected results are written out by hand per mode, not derived from the code under test.
+// [ own, yoast, rank ] => [ expected get(), expected source ]; '' means "not set", the source is then unused.
+$conflicts = array(
+	'desc'  => array(
+		array( array( 'A', 'B', 'C' ), array( 'none' => array( 'A', 'own' ), 'yoast' => array( 'B', 'yoast' ), 'rank' => array( 'C', 'rank' ), 'both' => array( 'C', 'rank' ) ) ),
+		array( array( OV_ABSENT, 'B', 'C' ), array( 'none' => array( 'B', 'yoast' ), 'yoast' => array( 'B', 'yoast' ), 'rank' => array( 'C', 'rank' ), 'both' => array( 'C', 'rank' ) ) ),
+		array( array( OV_ABSENT, '', 'C' ), array( 'none' => array( 'C', 'rank' ), 'yoast' => array( '', '' ), 'rank' => array( 'C', 'rank' ), 'both' => array( 'C', 'rank' ) ) ),
+		array( array( '', 'B', 'C' ), array( 'none' => array( '', '' ), 'yoast' => array( 'B', 'yoast' ), 'rank' => array( 'C', 'rank' ), 'both' => array( 'C', 'rank' ) ) ),
+		array( array( 'A', '', 'C' ), array( 'none' => array( 'A', 'own' ), 'yoast' => array( 'A', 'own' ), 'rank' => array( 'C', 'rank' ), 'both' => array( 'C', 'rank' ) ) ),
+		array( array( 'A', 'B', '' ), array( 'none' => array( 'A', 'own' ), 'yoast' => array( 'B', 'yoast' ), 'rank' => array( 'A', 'own' ), 'both' => array( 'A', 'own' ) ) ),
+	),
+	'focus' => array(
+		array( array( 'A', 'B', 'C, D' ), array_fill_keys( array( 'none', 'yoast', 'rank', 'both' ), array( 'A', 'own' ) ) ),
+		array( array( OV_ABSENT, 'B', 'C, D' ), array_fill_keys( array( 'none', 'yoast', 'rank', 'both' ), array( 'B', 'yoast' ) ) ),
+		array( array( OV_ABSENT, '', 'C, D' ), array_fill_keys( array( 'none', 'yoast', 'rank', 'both' ), array( 'C', 'rank' ) ) ),
+		array( array( '', 'B', 'C' ), array_fill_keys( array( 'none', 'yoast', 'rank', 'both' ), array( '', '' ) ) ),
+		array( array( OV_ABSENT, ' ', 'C' ), array_fill_keys( array( 'none', 'yoast', 'rank', 'both' ), array( ' ', 'yoast' ) ) ),
+	),
+);
+foreach ( $conflicts as $field => $cases ) {
+	$def   = $field_defs[ $field ];
+	$specs = array();
+	foreach ( $cases as $case ) {
+		$rows = array();
+		foreach ( array( 0, 1, 2 ) as $k ) {
+			if ( OV_ABSENT !== $case[0][ $k ] ) {
+				$rows[] = array( $def[ $k ], $case[0][ $k ] );
+			}
+		}
+		$specs[] = array( $rows, 0, 'post', 'publish' );
+	}
+	$cids = ov_seed( $specs, $offset );
+	$offset += count( $specs ) + 10;
+	ov_fresh( $cids );
+	$sql_set = ov_sql_set( $cids, $field );
+	$bad     = array();
+	foreach ( $cases as $i => $case ) {
+		list( $want_value, $want_source ) = $case[1][ $mode ];
+		$id  = $cids[ $i ];
+		$got = MWSEO_Meta::get( $id, $field );
+		if ( $got !== $want_value ) {
+			$bad[] = "case $i value " . json_encode( $got ) . ' want ' . json_encode( $want_value );
+		}
+		if ( ( '' !== $want_value ) !== isset( $sql_set[ $id ] ) ) {
+			$bad[] = "case $i SQL says " . ( isset( $sql_set[ $id ] ) ? 'set' : 'not set' );
+		}
+		if ( '' !== $want_value && MWSEO_Overview::source( $id, $field ) !== $want_source ) {
+			$bad[] = "case $i source " . MWSEO_Overview::source( $id, $field ) . " want $want_source";
+		}
+	}
+	ov_check( ! $bad, "conflicts $field (mode $mode): exact value, SQL and source; " . implode( ' | ', array_slice( $bad, 0, 3 ) ) );
+}
+
 // ---- 4. Rights and rendering ---------------------------------------------------------------------
 $old_editor = get_user_by( 'login', 'sx-editor' );
 if ( $old_editor ) {
@@ -356,6 +433,56 @@ ov_check( 1 === preg_match( '/name="missing\[\]" value="title"\s+checked/', $htm
 ov_check( false !== strpos( $html, 'page=mwseo-overview' ) && false !== strpos( $html, 'missing%5B0%5D=title' ), 'render: the filters are in the "Link to this view" URL' );
 $_GET = array();
 
+// ---- 4b. A search with & # + % survives the form, the page links and the shared link --------------------
+$tricky = 'sx-zz ATP & WTA #1 a+b 50% \\ _x';
+$specs  = array();
+for ( $n = 0; $n < 30; $n++ ) {
+	$specs[] = array( array(), $n, 'post', 'publish' );
+}
+$sids = ov_seed( $specs, $offset );
+$offset += 40;
+foreach ( $sids as $id ) {
+	$wpdb->update( $wpdb->posts, array( 'post_title' => $tricky . " $id" ), array( 'ID' => $id ) );
+}
+// WordPress slashes the request superglobals; the page unslashes them again.
+$_GET = wp_slash( array( 'page' => 'mwseo-overview', 's' => $tricky, 'post_status' => 'publish', 'per_page' => '25' ) );
+ob_start();
+MWSEO_Overview::render();
+$html = ob_get_clean();
+preg_match_all( '/href=[\'"]([^\'"]*mwseo-overview[^\'"]*)[\'"]/', $html, $m );
+$hrefs   = array_map( 'html_entity_decode', $m[1] );
+$bad_url = array();
+$pages_seen = 0;
+foreach ( $hrefs as $href ) {
+	parse_str( (string) wp_parse_url( $href, PHP_URL_QUERY ), $q );
+	if ( ! isset( $q['s'] ) ) {
+		continue;
+	}
+	if ( $q['s'] !== $tricky ) {
+		$bad_url[] = 'search came back as ' . json_encode( $q['s'] ) . ' from ' . $href;
+	}
+	if ( isset( $q['paged'] ) ) {
+		++$pages_seen;
+	}
+	// Follow the link: the same request must give the same 30 posts.
+	$req = MWSEO_Overview::parse_request( $q );
+	$r   = MWSEO_Overview::query( $req );
+	if ( 30 !== $r['total'] ) {
+		$bad_url[] = 'followed link found ' . $r['total'] . ' posts, want 30: ' . $href;
+	}
+	if ( isset( $q['paged'] ) && 2 === (int) $q['paged'] && 5 !== count( $r['rows'] ) ) {
+		$bad_url[] = 'page 2 has ' . count( $r['rows'] ) . ' rows, want 5';
+	}
+}
+ov_check( ! $bad_url && $pages_seen >= 1, 'search with & # + % \\ _: form, "Link to this view" and page links keep it; ' . $pages_seen . ' page link(s); ' . implode( ' | ', array_slice( $bad_url, 0, 3 ) ) );
+$_GET = wp_slash( array( 'page' => 'mwseo-overview', 's' => $tricky, 'paged' => '99', 'per_page' => '25' ) );
+ob_start();
+MWSEO_Overview::render();
+ob_end_clean();
+$r = MWSEO_Overview::query( MWSEO_Overview::parse_request( wp_unslash( $_GET ) ) );
+ov_check( 2 === $r['paged'] && 5 === count( $r['rows'] ), 'page number past the end falls back to the last page without a second count' );
+$_GET = array();
+
 // ---- 5. Speed: 20,000 more posts, medians of ten runs -----------------------------------------------
 if ( getenv( 'MWSEO_OVERVIEW_BENCH' ) ) {
 	$bulk = array();
@@ -383,8 +510,11 @@ if ( getenv( 'MWSEO_OVERVIEW_BENCH' ) ) {
 			MWSEO_Overview::query( $req );
 			$times[] = microtime( true ) - $t;
 		}
+		// The first run is kept before sorting. It is a first run in this process, not a cold database cache:
+		// the 20,000 rows were just written, so their pages are warm.
+		$first_run = $times[0];
 		sort( $times );
-		fwrite( STDERR, sprintf( "bench %-22s median %.3fs (first %.3fs) over %d published posts\n", $subset ? implode( '+', $subset ) : 'no filter', ( $times[4] + $times[5] ) / 2, $times[0], $total_posts ) );
+		fwrite( STDERR, sprintf( "bench %-22s median %.3fs (first run %.3fs) over %d published posts\n", $subset ? implode( '+', $subset ) : 'no filter', ( $times[4] + $times[5] ) / 2, $first_run, $total_posts ) );
 	}
 }
 

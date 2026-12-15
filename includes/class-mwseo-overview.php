@@ -253,15 +253,18 @@ class MWSEO_Overview {
 	 * Run the list query: one page of posts, newest change first, and the total.
 	 *
 	 * @param array $args Cleaned request.
-	 * @return array{rows: object[], total: int}
+	 * @return array{rows: object[], total: int, paged: int}
 	 */
 	public static function query( array $args ) {
 		global $wpdb;
-		$where  = self::where_sql( $args );
-		$offset = ( $args['paged'] - 1 ) * $args['per_page'];
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the WHERE clause was prepared above; a filtered, paginated list needs the database to count and slice.
+		$where = self::where_sql( $args );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the WHERE clause was prepared above. The count and the page must come from the database (they depend on post meta and filters), and an admin overview has to show the state right after a save, so nothing is cached.
 		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE {$where}" );
-		$rows  = $wpdb->get_results(
+		// A page number past the end falls back to the last page, so the count runs once.
+		$pages  = max( 1, (int) ceil( $total / $args['per_page'] ) );
+		$paged  = min( $args['paged'], $pages );
+		$offset = ( $paged - 1 ) * $args['per_page'];
+		$rows   = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT ID, post_title, post_status, post_type, post_modified FROM {$wpdb->posts} WHERE {$where} ORDER BY post_modified DESC, ID DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 				$args['per_page'],
@@ -272,6 +275,7 @@ class MWSEO_Overview {
 		return array(
 			'rows'  => is_array( $rows ) ? $rows : array(),
 			'total' => $total,
+			'paged' => $paged,
 		);
 	}
 
@@ -347,7 +351,8 @@ class MWSEO_Overview {
 		if ( $args['paged'] > 1 ) {
 			$query['paged'] = $args['paged'];
 		}
-		return add_query_arg( $query, admin_url( 'admin.php' ) );
+		// add_query_arg() does not encode array values, so a search for "ATP & WTA #1" would split the link.
+		return admin_url( 'admin.php' ) . '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
 	}
 
 	/**
@@ -361,13 +366,23 @@ class MWSEO_Overview {
 		$args   = self::parse_request( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$result = self::query( $args );
 		$pages  = max( 1, (int) ceil( $result['total'] / $args['per_page'] ) );
-		if ( $args['paged'] > $pages ) {
-			$args['paged'] = $pages;
-			$result        = self::query( $args );
-		}
+		$args['paged'] = $result['paged'];
 		$ids = wp_list_pluck( $result['rows'], 'ID' );
 		if ( $ids ) {
-			update_meta_cache( 'post', $ids );
+			// One query fills the post cache (edit links, titles, status) and one the meta cache, instead of a lookup per row.
+			get_posts(
+				array(
+					'include'                => $ids,
+					'post_type'              => 'any',
+					'post_status'            => 'any',
+					'orderby'                => 'none',
+					'numberposts'            => count( $ids ),
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => false,
+					'suppress_filters'       => true,
+				)
+			);
 		}
 
 		MWSEO_Admin::shell_open(
@@ -393,7 +408,7 @@ class MWSEO_Overview {
 		if ( $pages > 1 ) {
 			$links = paginate_links(
 				array(
-					'base'      => add_query_arg( 'paged', '%#%', self::url( $args, array( 'paged' => 1 ) ) ),
+					'base'      => self::url( $args, array( 'paged' => 1 ) ) . '&paged=%#%',
 					'format'    => '',
 					'current'   => $args['paged'],
 					'total'     => $pages,
@@ -507,7 +522,12 @@ class MWSEO_Overview {
 							<?php else : ?>
 								<strong><?php echo esc_html( $title ); ?></strong>
 							<?php endif; ?>
-							<span class="mwseo-overview__id">ID <?php echo esc_html( $id ); ?></span>
+							<span class="mwseo-overview__id">
+								<?php
+								/* translators: %d: post ID. */
+								echo esc_html( sprintf( __( 'ID %d', 'manny-wenas-seo' ), $id ) );
+								?>
+							</span>
 						</td>
 						<td><?php echo esc_html( $status ? $status->label : $row->post_status ); ?></td>
 						<td><?php self::render_value( $id, 'title' ); ?></td>

@@ -1267,3 +1267,130 @@ msgstr ""
 #, php-format
 msgid "Page %d"
 msgstr ""
+
+#: includes/class-mwseo-overview.php:51
+#: includes/class-mwseo-overview.php:52
+#: includes/class-mwseo-overview.php:377
+#: includes/class-mwseo-admin.php:138
+msgid "SEO Overview"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:320
+msgid "Yoast SEO"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:321
+msgid "Rank Math"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:363
+msgid "You do not have permission to view this page."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:378
+msgid "See which posts have an SEO title, meta description and focus keyphrase. Nothing here is scored or changed."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:384
+msgid "The columns show what is stored, not what the site prints. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead, and a value stored there is shown here with its source."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:402
+msgid "&laquo; Previous"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:403
+msgid "Next &raquo;"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:412
+msgid "Link to this view"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:425
+msgid "No SEO title set"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:426
+msgid "No description set"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:427
+msgid "No keyphrase set"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:433
+msgid "Post type"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:435
+#: includes/class-mwseo-overview.php:443
+msgid "All"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:441
+#: includes/class-mwseo-overview.php:490
+msgid "Status"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:448
+msgid "Per page"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:456
+msgid "Show only posts where"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:463
+msgid "Several choices must all apply."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:466
+msgid "Search"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:468
+msgid "Apply"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:469
+msgid "Searches post titles and post IDs only, not the content or the SEO fields."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:482
+msgid "No posts match this view."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:489
+msgid "Post"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:493
+msgid "Keyphrase"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:494
+msgid "Modified"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:503
+msgid "(no title)"
+msgstr ""
+
+#. translators: %d: post ID.
+#: includes/class-mwseo-overview.php:515
+#, php-format
+msgid "ID %d"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:540
+msgid "Not set"
+msgstr ""
+
+#. translators: %s: number of posts.
+#: includes/class-mwseo-overview.php:390
+#, php-format
+msgid "%s post"
+msgid_plural "%s posts"
+msgstr[0] ""
+msgstr[1] ""
