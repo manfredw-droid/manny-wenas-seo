@@ -11,6 +11,8 @@ function wp_is_post_revision() { global $state; return $state['revision']; }
 function wp_is_post_autosave() { global $state; return $state['autosave']; }
 function get_post( $id ) { return (object)array('ID'=>$id,'post_type'=>'post','post_name'=>'garden','post_content'=>'body'); }
 function apply_filters( $hook, $value ) { return $value; }
+function add_filter() { return true; }
+function remove_filter() { return true; }
 function get_post_meta() { global $state; return $state['stored']; }
 function metadata_exists() { global $state; return $state['exists']; }
 class WP_REST_Posts_Controller {}
