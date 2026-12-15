@@ -218,13 +218,15 @@ class MWSEO_Llms_Txt {
 		}
 		global $wpdb;
 		$id           = esc_sql( $primary_table ) . '.' . esc_sql( $primary_id_column );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table and column names come from WP_Query, values are placeholders.
 		$sql['where'] = ( isset( $sql['where'] ) ? $sql['where'] : '' ) . $wpdb->prepare(
 			" AND ( NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_ni WHERE mwseo_ni.post_id = {$id} AND mwseo_ni.meta_key = %s )" .
-			" OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_nv WHERE mwseo_nv.post_id = {$id} AND mwseo_nv.meta_key = %s AND mwseo_nv.meta_value != %s ) )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table and column names come from WP_Query.
+			" OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_nv WHERE mwseo_nv.post_id = {$id} AND mwseo_nv.meta_key = %s AND mwseo_nv.meta_value != %s ) )",
 			'_mwseo_noindex',
 			'_mwseo_noindex',
 			'1'
 		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		return $sql;
 	}
 

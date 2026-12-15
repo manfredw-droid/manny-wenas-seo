@@ -129,7 +129,9 @@ class MWSEO_Abilities {
 						'noindex'  => array( 'type' => 'boolean' ),
 						'nofollow' => array( 'type' => 'boolean' ),
 					),
-					'required'   => array( 'post_id' ),
+					'required'             => array( 'post_id' ),
+					// Reject fields this ability does not set (e.g. score) instead of silently ignoring them.
+					'additionalProperties' => false,
 				),
 				'output_schema'       => array( 'type' => 'object' ),
 				'permission_callback' => $can_edit,

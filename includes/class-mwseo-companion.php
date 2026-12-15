@@ -110,11 +110,14 @@ class MWSEO_Companion {
 			'postId'         => get_the_ID(),
 			'hasGsc'         => MWSEO_Gsc::is_connected(),
 			'ajax'           => MWSEO_Options::get( 'trends_enabled' ) ? array(
-				'url' => admin_url( 'admin-ajax.php' ),
+				'url'    => admin_url( 'admin-ajax.php' ),
 				'action' => MWSEO_Trends::ACTION,
-				'nonce' => wp_create_nonce( MWSEO_Trends::ACTION ),
+				'nonce'  => wp_create_nonce( MWSEO_Trends::ACTION ),
 			) : null,
-			'effectiveTitle' => array( 'title' => MWSEO_Meta::get( get_the_ID(), 'title' ), 'desc' => MWSEO_Meta::get( get_the_ID(), 'desc' ) ),
+			'effectiveTitle' => array(
+				'title' => MWSEO_Meta::get( get_the_ID(), 'title' ),
+				'desc'  => MWSEO_Meta::get( get_the_ID(), 'desc' ),
+			),
 			'i18n'           => self::strings(),
 		);
 	}
@@ -138,5 +141,4 @@ class MWSEO_Companion {
 		);
 		wp_add_inline_script( 'mwseo-companion-core', 'window.mwseoCompanionCfg = ' . wp_json_encode( self::config() ) . ';', 'before' );
 	}
-
 }

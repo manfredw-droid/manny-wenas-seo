@@ -366,13 +366,13 @@ class MWSEO_Schema {
 			} elseif ( is_post_type_viewable( $post->post_type ) ) {
 				foreach ( array_reverse( get_post_ancestors( $post ) ) as $anc ) {
 					$items[] = array(
-						'name' => get_the_title( $anc ),
+						'name' => MWSEO_Head::post_title( $anc ),
 						'url'  => get_permalink( $anc ),
 					);
 				}
 			}
 			$items[] = array(
-				'name' => get_the_title( $post ),
+				'name' => MWSEO_Head::post_title( $post ),
 				'url'  => $canonical,
 			);
 		} elseif ( is_category() || is_tag() || is_tax() ) {

@@ -73,7 +73,7 @@ class MWSEO_Setup {
 	 */
 	public static function maybe_redirect() {
 		$owner = get_transient( self::TRANSIENT );
-		if ( ! $owner || ( 'any' !== (string) $owner && (int) $owner !== get_current_user_id() ) ) {
+		if ( ! $owner || ( 'any' !== (string) $owner && get_current_user_id() !== (int) $owner ) ) {
 			return;
 		}
 		// Only a plain page view (GET) of the dashboard-style admin may be redirected: never a POST,

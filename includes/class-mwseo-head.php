@@ -207,12 +207,83 @@ class MWSEO_Head {
 				// custom wording that was stored in that legacy title.
 				$legacy = ! metadata_exists( 'post', $id, '_mwseo_title' );
 				if ( ! $legacy || ! self::has_unresolved_vars( $custom ) ) {
-					return self::replace_vars( $custom, get_the_title() );
+					return self::replace_vars( $custom, self::post_title( $id ) );
 				}
 			}
-			return self::replace_vars( MWSEO_Options::get( 'title_template' ), get_the_title() );
+			// A static front page is the homepage, not a post: "Homepage - Site" says nothing.
+			if ( self::is_static_front_page( $id ) ) {
+				return self::home_title();
+			}
+			return self::replace_vars( MWSEO_Options::get( 'title_template' ), self::post_title( $id ) );
+		}
+		$archive = self::archive_title();
+		if ( '' !== $archive ) {
+			return self::replace_vars( MWSEO_Options::get( 'title_template' ), $archive );
 		}
 		return $title;
+	}
+
+	/**
+	 * Title of a post, or a readable name made from its slug when the post has no title.
+	 *
+	 * A page saved without a title would otherwise give an empty name in the page title and
+	 * in the breadcrumb schema, which Google rejects as an invalid breadcrumb item.
+	 *
+	 * @param int|WP_Post|null $post Post, or null for the current post.
+	 * @return string
+	 */
+	public static function post_title( $post = null ) {
+		$post  = get_post( $post );
+		$title = trim( wp_strip_all_tags( get_the_title( $post ) ) );
+		if ( '' === $title && $post && '' !== (string) $post->post_name ) {
+			$title = ucwords( str_replace( array( '-', '_' ), ' ', rawurldecode( $post->post_name ) ) );
+		}
+		return $title;
+	}
+
+	/**
+	 * Title of a category, tag, taxonomy, author, date or post type archive, without core's
+	 * "Category:" style prefix, and with "Page N" on later pages. Empty for any other request,
+	 * which keeps using the title WordPress or the theme builds.
+	 *
+	 * @return string
+	 */
+	private static function archive_title() {
+		if ( ! ( is_category() || is_tag() || is_tax() || is_author() || is_date() || is_post_type_archive() ) ) {
+			return '';
+		}
+		add_filter( 'get_the_archive_title_prefix', '__return_empty_string' );
+		$archive = trim( wp_strip_all_tags( get_the_archive_title() ) );
+		remove_filter( 'get_the_archive_title_prefix', '__return_empty_string' );
+		if ( '' === $archive ) {
+			return '';
+		}
+		$paged = (int) get_query_var( 'paged' );
+		if ( $paged > 1 ) {
+			/* translators: %d: page number of an archive. */
+			$archive .= ' ' . sprintf( __( 'Page %d', 'manny-wenas-seo' ), $paged );
+		}
+		return $archive;
+	}
+
+	/**
+	 * Is this post the page chosen as homepage under Settings > Reading?
+	 *
+	 * @param int $id Post ID.
+	 * @return bool
+	 */
+	private static function is_static_front_page( $id ) {
+		return 'page' === get_option( 'show_on_front' ) && $id && (int) get_option( 'page_on_front' ) === (int) $id;
+	}
+
+	/**
+	 * Homepage title: the site name, plus the tagline when the site has one.
+	 *
+	 * @return string
+	 */
+	private static function home_title() {
+		$tagline = trim( wp_strip_all_tags( (string) get_bloginfo( 'description' ) ) );
+		return self::replace_vars( '' === $tagline ? '%%sitename%%' : '%%sitename%% %%sep%% %%tagline%%', '' );
 	}
 
 	/**
@@ -274,8 +345,9 @@ class MWSEO_Head {
 			if ( has_excerpt( $id ) ) {
 				$desc = get_the_excerpt( $id );
 			} else {
-				// Keep a space between blocks so words from adjacent paragraphs/headings do not fuse.
-				$content = preg_replace( '#</(p|h[1-6]|li|div|blockquote|figcaption)>#i', '$0 ', (string) get_post_field( 'post_content', $id ) );
+				// Keep a space between blocks and after line breaks, so words from adjacent
+				// paragraphs, headings, table cells or lines split with <br> do not fuse.
+				$content = preg_replace( '#<br\s*/?>|</(p|h[1-6]|li|div|blockquote|figcaption|td|th|dt|dd|pre)>#i', '$0 ', (string) get_post_field( 'post_content', $id ) );
 				$desc    = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 28, '…' );
 			}
 		}
@@ -318,6 +390,10 @@ class MWSEO_Head {
 			}
 		} elseif ( is_search() || is_404() ) {
 			$robots['noindex'] = true;
+		} elseif ( is_date() && apply_filters( 'mwseo_noindex_date_archives', true ) ) {
+			// Date archives only repeat a list of posts that already have their own pages.
+			$robots['noindex'] = true;
+			unset( $robots['index'] );
 		}
 		$robots['max-image-preview'] = 'large';
 		return $robots;
