@@ -136,3 +136,37 @@ keyphrase, without it), the no-focus case, the shared explanation, the denominat
 and the recorded fixture results above. It was also run against the unmodified 1.0.8 scorer,
 where the behaviour-change checks fail. These are isolated PHP checks, not WordPress runtime
 or browser compatibility certification.
+
+---
+
+## Amendment 5 — §1.2 clarified: SEO Overview may list the stored SEO fields of other posts
+
+**Date:** 15 December 2026
+
+**Commit:** recorded on branch `feature/seo-overview` (based on `main` at plugin 1.0.9.8 sources)
+
+**SCORING_VERSION:** unchanged (1.3)
+
+**Principles clarified:** §1.2
+
+**Authority:** explicit owner approval of option 1 (amend, do not reinterpret or drop the feature), 15 December 2026.
+
+§1.2 stays as written for analysis and scoring: the plugin analyses the post a writer is currently
+editing, and it does not crawl the site, index other posts, or store editorial content beyond the
+current session.
+
+The SEO Overview (Manny Wenas SEO → SEO Overview) is a separate, read-only administration page for
+users with `manage_options`. It lists posts together with the SEO title, meta description and focus
+keyphrase that are already stored for them, and it can filter that list to posts where one of the
+three is missing. This is not analysis, and it is not an index:
+
+- It reads existing post meta with read-only database queries. It creates no table, no index and no
+  copy of any content, and it writes nothing.
+- It makes no network request and sends nothing anywhere.
+- It scores nothing and changes nothing: no score, notice or stored value is produced or altered.
+- It does not crawl rendered pages, and it does not read post content.
+- It stores no per-user or per-session state; the filters live in the URL.
+
+Any later feature that goes beyond reading the stored SEO fields of other posts (for example comparing
+content between posts, or keeping a cache of what it read) is not covered by this amendment and needs
+its own entry.
