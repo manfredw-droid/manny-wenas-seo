@@ -370,6 +370,7 @@ class MWSEO_Overview {
 		$ids = wp_list_pluck( $result['rows'], 'ID' );
 		if ( $ids ) {
 			// One query fills the post cache (edit links, titles, status) and one the meta cache, instead of a lookup per row.
+			// Another plugin's pre_get_posts can still narrow this query; the rows it misses are then loaded one by one, which is slower but not wrong.
 			get_posts(
 				array(
 					'include'                => $ids,
@@ -394,7 +395,7 @@ class MWSEO_Overview {
 		?>
 		<p class="mwseo-overview__note">
 			<?php
-			esc_html_e( 'The columns show what is stored, not what the site prints. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead, and a value stored there is shown here with its source. The filter "Show only posts where" looks at stored values only: a cell can show a value that other code adds on the fly, for example through a metadata filter.', 'manny-wenas-seo' );
+			esc_html_e( 'The filters use what is stored. The cells show what the plugin reads for each post: a value stored by Manny Wenas SEO, Yoast SEO or Rank Math (with its source), or a value other code changes while it is read, for example through a metadata filter. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead.', 'manny-wenas-seo' );
 			?>
 		</p>
 		<p class="mwseo-overview__count">

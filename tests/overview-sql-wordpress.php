@@ -445,7 +445,7 @@ foreach ( $sids as $id ) {
 	$wpdb->update( $wpdb->posts, array( 'post_title' => $tricky . " $id" ), array( 'ID' => $id ) );
 }
 // WordPress slashes the request superglobals; the page unslashes them again.
-$_GET = wp_slash( array( 'page' => 'mwseo-overview', 's' => $tricky, 'post_status' => 'publish', 'per_page' => '25' ) );
+$_GET = wp_slash( array( 'page' => 'mwseo-overview', 's' => $tricky, 'post_status' => 'publish', 'per_page' => '25', 'missing' => array( 'title' ) ) );
 ob_start();
 MWSEO_Overview::render();
 $html = ob_get_clean();
@@ -460,6 +460,9 @@ foreach ( $hrefs as $href ) {
 			$bad_url[] = 'page link without the search: ' . $href;
 		}
 		continue;
+	}
+	if ( ! isset( $q['missing'] ) || array( 'title' ) !== $q['missing'] ) {
+		$bad_url[] = 'filters lost: ' . $href;
 	}
 	if ( $q['s'] !== $tricky ) {
 		$bad_url[] = 'search came back as ' . json_encode( $q['s'] ) . ' from ' . $href;
@@ -490,11 +493,16 @@ ob_start();
 MWSEO_Overview::render();
 $html2 = ob_get_clean();
 preg_match_all( '/href=[\'"]([^\'"]*paged=[^\'"]*)[\'"]/', $html2, $m2 );
+$page2 = 0;
 foreach ( $m2[1] as $href ) {
 	parse_str( (string) wp_parse_url( html_entity_decode( $href ), PHP_URL_QUERY ), $q2 );
-	if ( ! isset( $q2['s'] ) || $q2['s'] !== $tricky ) {
-		$bad_url[] = 'page link from the opened shared link lost the search: ' . $href;
+	if ( ! isset( $q2['s'] ) || $q2['s'] !== $tricky || ! isset( $q2['missing'] ) || array( 'title' ) !== $q2['missing'] ) {
+		$bad_url[] = 'page link from the opened shared link lost the search or the filters: ' . $href;
 	}
+	$page2 += isset( $q2['paged'] ) && 2 === (int) $q2['paged'] ? 1 : 0;
+}
+if ( $page2 < 1 ) {
+	$bad_url[] = 'the opened shared link renders no link to page 2';
 }
 ov_check( ! $bad_url && $pages_seen >= 1, 'search with & # + % \\ _: form, "Link to this view" and page links keep it; ' . $pages_seen . ' page link(s); ' . implode( ' | ', array_slice( $bad_url, 0, 3 ) ) );
 $_GET = wp_slash( array( 'page' => 'mwseo-overview', 's' => $tricky, 'paged' => '99', 'per_page' => '25' ) );
@@ -507,10 +515,12 @@ $_GET = array();
 
 // ---- 4c. Types excluded from search, private and scheduled posts: the page still costs a fixed number of queries ----
 register_post_type( 'sx_hidden', array( 'public' => true, 'exclude_from_search' => true, 'show_ui' => true ) );
+register_post_type( 'sx_noui', array( 'public' => false, 'exclude_from_search' => true, 'show_ui' => false ) );
 $hid  = array();
 $rows = array(
 	array( 'publish', 'sx_hidden' ), array( 'private', 'sx_hidden' ), array( 'future', 'sx_hidden' ), array( 'draft', 'sx_hidden' ),
 	array( 'private', 'post' ), array( 'future', 'post' ), array( 'publish', 'page' ), array( 'draft', 'page' ),
+	array( 'publish', 'sx_noui' ),
 );
 $specs = array();
 foreach ( $rows as $i => $r ) {
@@ -520,7 +530,7 @@ $hid    = ov_seed( $specs, $offset );
 $offset += 20;
 $old_opt = get_option( MWSEO_Options::KEY );
 $saved   = is_array( $old_opt ) ? $old_opt : array();
-update_option( MWSEO_Options::KEY, array_merge( $saved, array( 'post_types' => array( 'post', 'page', 'sx_hidden' ) ) ) );
+update_option( MWSEO_Options::KEY, array_merge( $saved, array( 'post_types' => array( 'post', 'page', 'sx_hidden', 'sx_noui' ) ) ) );
 $ref = new ReflectionProperty( 'MWSEO_Options', 'cache' );
 $ref->setAccessible( true );
 $ref->setValue( null, null );
@@ -532,11 +542,13 @@ MWSEO_Overview::render();
 $html3 = ob_get_clean();
 $used  = $wpdb->num_queries - $n0;
 $shown = 0;
-foreach ( $hid as $id ) {
+foreach ( array_slice( $hid, 0, 8 ) as $id ) {
 	$shown += preg_match( '/post=' . $id . '(&|&amp;|&#038;)action=edit/', $html3 ) ? 1 : 0;
 }
 ov_check( 8 === $shown, "excluded type, private and scheduled posts all listed with an edit link ($shown of 8)" );
 $all_rows = (int) substr_count( $html3, '<tr>' ) - 1;
+$noui = get_post( $hid[8] );
+ov_check( $noui && false !== strpos( $html3, esc_html( $noui->post_title ) ) && ! preg_match( '/post=' . $hid[8] . '(&|&amp;|&#038;)action=edit/', $html3 ), 'a type without editor UI is listed as plain text, without an edit link' );
 ov_check( $used <= 12, "render costs a fixed number of queries with $all_rows rows ($used queries, limit 12)" );
 // A filter that fills an empty stored value is outside the list filter by decision: the post is listed as missing, the cell shows what get() returns.
 $fid = ov_seed( array( array( array( array( '_mwseo_desc', '' ) ), 0, 'post', 'publish' ) ), $offset );
@@ -545,8 +557,14 @@ add_filter( 'get_post_metadata', $fn = static function ( $v, $oid, $key ) use ( 
 ov_fresh( $fid );
 $cell_value = MWSEO_Meta::get( $fid[0], 'desc' );
 $listed     = isset( ov_sql_set( $fid, 'desc' )[ $fid[0] ] );
+// What the user sees: the post is on the "No description set" list and its cell shows the filtered text.
+$_GET = array( 'page' => 'mwseo-overview', 's' => (string) $fid[0], 'missing' => array( 'desc' ) );
+ob_start();
+MWSEO_Overview::render();
+$html4 = ob_get_clean();
+$seen_both = false !== strpos( $html4, 'from a filter' ) && preg_match( '/post=' . $fid[0] . '(&|&amp;|&#038;)action=edit/', $html4 );
 remove_filter( 'get_post_metadata', $fn, 10 );
-ov_check( 'from a filter' === $cell_value && ! $listed, 'documented gap: a metadata filter changes the cell (get()) but not the stored-value filter' );
+ov_check( 'from a filter' === $cell_value && ! $listed && $seen_both, 'documented gap: a metadata filter changes the cell (get()) but not the stored-value filter; the same post is on the missing list and its cell shows the filtered text' );
 if ( false === $old_opt ) {
 	delete_option( MWSEO_Options::KEY );
 } else {

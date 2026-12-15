@@ -1292,7 +1292,7 @@ msgid "See which posts have an SEO title, meta description and focus keyphrase. 
 msgstr ""
 
 #: includes/class-mwseo-overview.php:384
-msgid "The columns show what is stored, not what the site prints. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead, and a value stored there is shown here with its source. The filter "Show only posts where" looks at stored values only: a cell can show a value that other code adds on the fly, for example through a metadata filter."
+msgid "The filters use what is stored. The cells show what the plugin reads for each post: a value stored by Manny Wenas SEO, Yoast SEO or Rank Math (with its source), or a value other code changes while it is read, for example through a metadata filter. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead."
 msgstr ""
 
 #: includes/class-mwseo-overview.php:402
