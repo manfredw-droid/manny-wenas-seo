@@ -1,0 +1,567 @@
+<?php
+defined( 'ABSPATH' ) || exit;
+/**
+ * SEO Overview: a read-only list of the SEO title, meta description and focus keyphrase of every post.
+ *
+ * The writer decides; this screen only shows what is stored and lets the writer find posts where a
+ * field is not set. It scores nothing, advises nothing and changes nothing.
+ *
+ * "Set" means the same thing as MWSEO_Meta::get() returning a non-empty string. The filters use an SQL
+ * mirror of that rule (which key counts, and whether it holds a value), so a filtered, paginated list
+ * never has to fetch rows only to throw them away. tests/overview-sql-wordpress.php proves the mirror
+ * equal to get() on every combination of stored values.
+ *
+ * @package MannyWenasSEO
+ */
+
+/**
+ * Admin page and queries behind the SEO Overview.
+ */
+class MWSEO_Overview {
+
+	const PAGE         = 'mwseo-overview';
+	const PER_PAGE     = 25;
+	const MAX_PER_PAGE = 100;
+
+	/**
+	 * Fields the filters can ask about, in column order.
+	 */
+	const FIELDS = array( 'title', 'desc', 'focus' );
+
+	/**
+	 * Hook suffix of the page.
+	 *
+	 * @var string
+	 */
+	private static $page_hook = '';
+
+	/**
+	 * Hooks. Admin only: nothing runs on the front end.
+	 */
+	public static function init() {
+		add_action( 'admin_menu', array( __CLASS__, 'register_page' ), 21 );
+	}
+
+	/**
+	 * Submenu under the Manny Wenas SEO menu.
+	 */
+	public static function register_page() {
+		self::$page_hook = add_submenu_page(
+			'mwseo',
+			__( 'SEO Overview', 'manny-wenas-seo' ),
+			__( 'SEO Overview', 'manny-wenas-seo' ),
+			'manage_options',
+			self::PAGE,
+			array( __CLASS__, 'render' )
+		);
+		MWSEO_Admin::register_screen( self::$page_hook );
+	}
+
+	/**
+	 * Post types this screen lists: the ones the plugin is switched on for.
+	 *
+	 * @return string[]
+	 */
+	public static function post_types() {
+		$types = (array) MWSEO_Options::get( 'post_types', array( 'post', 'page' ) );
+		return array_values( array_filter( $types, 'post_type_exists' ) );
+	}
+
+	/**
+	 * Statuses that can be chosen, label by slug.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function statuses() {
+		$out = array();
+		foreach ( array( 'publish', 'draft', 'pending', 'future', 'private' ) as $status ) {
+			$object        = get_post_status_object( $status );
+			$out[ $status ] = $object ? $object->label : $status;
+		}
+		return $out;
+	}
+
+	/**
+	 * Clean the request. Anything unknown falls back to the default, so a hand-edited URL cannot widen the query.
+	 *
+	 * @param array $raw Raw request values (normally $_GET).
+	 * @return array
+	 */
+	public static function parse_request( array $raw ) {
+		$types = self::post_types();
+		$type  = isset( $raw['post_type'] ) ? sanitize_key( $raw['post_type'] ) : '';
+		if ( ! in_array( $type, $types, true ) ) {
+			$type = '';
+		}
+		$status = isset( $raw['post_status'] ) ? sanitize_key( $raw['post_status'] ) : 'publish';
+		if ( 'any' !== $status && ! array_key_exists( $status, self::statuses() ) ) {
+			$status = 'publish';
+		}
+		$missing = array();
+		if ( isset( $raw['missing'] ) ) {
+			foreach ( (array) $raw['missing'] as $field ) {
+				$field = sanitize_key( $field );
+				if ( in_array( $field, self::FIELDS, true ) ) {
+					$missing[ $field ] = $field;
+				}
+			}
+		}
+		$per_page = isset( $raw['per_page'] ) ? absint( $raw['per_page'] ) : self::PER_PAGE;
+		if ( $per_page < 1 ) {
+			$per_page = self::PER_PAGE;
+		}
+		return array(
+			'post_type'   => $type,
+			'post_status' => $status,
+			's'           => isset( $raw['s'] ) ? trim( sanitize_text_field( $raw['s'] ) ) : '',
+			'missing'     => array_values( $missing ),
+			'paged'       => isset( $raw['paged'] ) ? max( 1, absint( $raw['paged'] ) ) : 1,
+			'per_page'    => min( self::MAX_PER_PAGE, $per_page ),
+		);
+	}
+
+	/**
+	 * Meta keys that can supply a field: our own and those of Yoast SEO and Rank Math.
+	 *
+	 * @param string $key Field key (title, desc, focus).
+	 * @return array{own: string, yoast: string, rank: string}
+	 */
+	private static function field_keys( $key ) {
+		$fields = MWSEO_Meta::fields();
+		$def    = $fields[ $key ];
+		return array(
+			'own'   => '_mwseo_' . $key,
+			'yoast' => $def[1],
+			'rank'  => $def[2],
+		);
+	}
+
+	/**
+	 * "This key has a row that satisfies $extra", looking at the first row (lowest meta_id) only.
+	 *
+	 * get_post_meta() reads the first row of a key, so every value test does the same. Keys are matched as
+	 * PHP does, case-sensitively, although the database compares them case-insensitively: the plain
+	 * equality can use the index, the BINARY equality makes it exact.
+	 *
+	 * @param string $alias    Unique table alias.
+	 * @param string $meta_key Exact meta key.
+	 * @param string $extra    Extra condition on the alias, without placeholders.
+	 * @param string $id_sql   Post ID column.
+	 * @param bool   $first    Look at the first row only (false: any row of the key).
+	 * @return string
+	 */
+	private static function row_sql( $alias, $meta_key, $extra, $id_sql, $first = true ) {
+		global $wpdb;
+		$earlier = $first
+			? " AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS {$alias}e WHERE {$alias}e.post_id = {$alias}.post_id AND {$alias}e.meta_key = %s AND BINARY {$alias}e.meta_key = %s AND {$alias}e.meta_id < {$alias}.meta_id )"
+			: '';
+		$params  = $first ? array( $meta_key, $meta_key, $meta_key, $meta_key ) : array( $meta_key, $meta_key );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table and alias names are fixed; values are placeholders.
+		return $wpdb->prepare( "EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS {$alias} WHERE {$alias}.post_id = {$id_sql} AND {$alias}.meta_key = %s AND BINARY {$alias}.meta_key = %s{$extra}{$earlier} )", $params );
+	}
+
+	/**
+	 * SQL condition that is true exactly when MWSEO_Meta::get( $id, $key ) is a non-empty string.
+	 *
+	 * The rules of get(), mirrored:
+	 * - title and description, when another plugin owns them (Rank Math active, or Yoast deferring): only that
+	 *   plugin is asked (Rank Math, else Yoast). A value there is the effective one; without a value there, our
+	 *   own value is used. So the field is set when either holds a value.
+	 * - everything else: if our own key exists it alone decides, an explicit empty value included. If it is
+	 *   absent, Yoast's value decides when it has one, otherwise Rank Math's.
+	 * - a value counts when it is not the empty string; spaces and "0" are values. WordPress hands back NULL
+	 *   meta values as the empty string, so they do not count.
+	 * - Rank Math stores several keyphrases comma-separated; only the first counts, and when that first part is
+	 *   blank the keyphrase reads as empty. Titles with %variables% are rendered, which never empties them.
+	 *
+	 * Contract: values as the plugins write them (plain strings, NULL and empty included). PHP-serialized
+	 * values are out of contract, as for the Cornerstone rule.
+	 *
+	 * @param string $key    Field key: title, desc or focus.
+	 * @param string $id_sql Post ID column, for example "wp_posts.ID".
+	 * @return string
+	 */
+	public static function set_sql( $key, $id_sql ) {
+		$k = self::field_keys( $key );
+		$a = 'mwo_' . $key . '_';
+
+		$non_empty = static function ( $alias ) {
+			return " AND BINARY {$alias}.meta_value <> ''";
+		};
+		$own_ok    = self::row_sql( $a . 'o', $k['own'], $non_empty( $a . 'o' ), $id_sql );
+
+		if ( in_array( $key, array( 'title', 'desc' ), true ) && MWSEO_Compat::owns_title_fields() ) {
+			$other_key = MWSEO_Compat::rank_math_active() ? $k['rank'] : $k['yoast'];
+			$other_ok  = self::row_sql( $a . 'x', $other_key, $non_empty( $a . 'x' ), $id_sql );
+			return "( {$other_ok} OR {$own_ok} )";
+		}
+
+		$own_any  = self::row_sql( $a . 'oa', $k['own'], '', $id_sql, false );
+		$yoast_ok = self::row_sql( $a . 'y', $k['yoast'], $non_empty( $a . 'y' ), $id_sql );
+
+		$rank_extra = $non_empty( $a . 'r' );
+		if ( 'focus' === $key ) {
+			// Several keyphrases: the first part counts (strtok skips leading commas), trimmed as PHP trim() does.
+			$r           = $a . 'r';
+			$first       = "SUBSTRING_INDEX( TRIM( LEADING ',' FROM {$r}.meta_value ), ',', 1 )";
+			$bare        = "REPLACE( REPLACE( REPLACE( REPLACE( REPLACE( REPLACE( {$first}, ' ', '' ), CHAR(9), '' ), CHAR(10), '' ), CHAR(13), '' ), CHAR(0), '' ), CHAR(11), '' )";
+			$rank_extra .= " AND ( LOCATE( ',', {$r}.meta_value ) = 0 OR BINARY {$bare} <> '' )";
+		}
+		$rank_ok = self::row_sql( $a . 'r', $k['rank'], $rank_extra, $id_sql );
+
+		return "( {$own_ok} OR ( NOT {$own_any} AND ( {$yoast_ok} OR {$rank_ok} ) ) )";
+	}
+
+	/**
+	 * WHERE clause for a cleaned request (see parse_request()).
+	 *
+	 * @param array $args Cleaned request.
+	 * @return string
+	 */
+	private static function where_sql( array $args ) {
+		global $wpdb;
+		$types = '' !== $args['post_type'] ? array( $args['post_type'] ) : self::post_types();
+		if ( ! $types ) {
+			return '1 = 0';
+		}
+		$statuses = 'any' === $args['post_status'] ? array_keys( self::statuses() ) : array( $args['post_status'] );
+
+		$where   = array();
+		$where[] = "{$wpdb->posts}.post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' )';
+		$params  = $types;
+		$where[] = "{$wpdb->posts}.post_status IN ( " . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )';
+		$params  = array_merge( $params, $statuses );
+		if ( '' !== $args['s'] ) {
+			$like = '%' . $wpdb->esc_like( $args['s'] ) . '%';
+			if ( ctype_digit( $args['s'] ) ) {
+				$where[]  = "( {$wpdb->posts}.ID = %d OR {$wpdb->posts}.post_title LIKE %s )";
+				$params[] = (int) $args['s'];
+			} else {
+				$where[] = "{$wpdb->posts}.post_title LIKE %s";
+			}
+			$params[] = $like;
+		}
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names are fixed; values are placeholders.
+		$sql = $wpdb->prepare( implode( ' AND ', $where ), $params );
+		foreach ( $args['missing'] as $field ) {
+			$sql .= ' AND NOT ' . self::set_sql( $field, "{$wpdb->posts}.ID" );
+		}
+		return $sql;
+	}
+
+	/**
+	 * Run the list query: one page of posts, newest change first, and the total.
+	 *
+	 * @param array $args Cleaned request.
+	 * @return array{rows: object[], total: int, paged: int}
+	 */
+	public static function query( array $args ) {
+		global $wpdb;
+		$where = self::where_sql( $args );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the WHERE clause was prepared above. The count and the page must come from the database (they depend on post meta and filters), and an admin overview has to show the state right after a save, so nothing is cached.
+		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE {$where}" );
+		// A page number past the end falls back to the last page, so the count runs once.
+		$pages  = max( 1, (int) ceil( $total / $args['per_page'] ) );
+		$paged  = min( $args['paged'], $pages );
+		$offset = ( $paged - 1 ) * $args['per_page'];
+		$rows   = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_title, post_status, post_type, post_modified FROM {$wpdb->posts} WHERE {$where} ORDER BY post_modified DESC, ID DESC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+				$args['per_page'],
+				$offset
+			)
+		);
+		// phpcs:enable
+		return array(
+			'rows'  => is_array( $rows ) ? $rows : array(),
+			'total' => $total,
+			'paged' => $paged,
+		);
+	}
+
+	/**
+	 * Which plugin supplied a field's effective value. Only meaningful when get() is non-empty.
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Field key.
+	 * @return string 'own', 'yoast' or 'rank'.
+	 */
+	public static function source( $post_id, $key ) {
+		$k = self::field_keys( $key );
+		if ( in_array( $key, array( 'title', 'desc' ), true ) && MWSEO_Compat::owns_title_fields() ) {
+			$other = MWSEO_Compat::rank_math_active() ? 'rank' : 'yoast';
+			return self::has_value( get_post_meta( $post_id, $k[ $other ], true ) ) ? $other : 'own';
+		}
+		if ( metadata_exists( 'post', $post_id, $k['own'] ) ) {
+			return 'own';
+		}
+		return self::has_value( get_post_meta( $post_id, $k['yoast'], true ) ) ? 'yoast' : 'rank';
+	}
+
+	/**
+	 * Does a stored value count as there? The test get() applies to another plugin's value.
+	 *
+	 * @param mixed $value Stored value.
+	 * @return bool
+	 */
+	private static function has_value( $value ) {
+		return '' !== $value && false !== $value && array() !== $value;
+	}
+
+	/**
+	 * Name of a source for the small label next to a value.
+	 *
+	 * @param string $source 'own', 'yoast' or 'rank'.
+	 * @return string
+	 */
+	private static function source_label( $source ) {
+		$labels = array(
+			'own'   => __( 'Manny Wenas SEO', 'manny-wenas-seo' ),
+			'yoast' => __( 'Yoast SEO', 'manny-wenas-seo' ),
+			'rank'  => __( 'Rank Math', 'manny-wenas-seo' ),
+		);
+		return isset( $labels[ $source ] ) ? $labels[ $source ] : '';
+	}
+
+	/**
+	 * URL of this page for a cleaned request.
+	 *
+	 * @param array $args  Cleaned request.
+	 * @param array $extra Values to override.
+	 * @return string
+	 */
+	private static function url( array $args, array $extra = array() ) {
+		$args  = array_merge( $args, $extra );
+		$query = array( 'page' => self::PAGE );
+		if ( '' !== $args['post_type'] ) {
+			$query['post_type'] = $args['post_type'];
+		}
+		if ( 'publish' !== $args['post_status'] ) {
+			$query['post_status'] = $args['post_status'];
+		}
+		if ( '' !== $args['s'] ) {
+			$query['s'] = $args['s'];
+		}
+		if ( $args['missing'] ) {
+			$query['missing'] = $args['missing'];
+		}
+		if ( self::PER_PAGE !== $args['per_page'] ) {
+			$query['per_page'] = $args['per_page'];
+		}
+		if ( $args['paged'] > 1 ) {
+			$query['paged'] = $args['paged'];
+		}
+		// add_query_arg() does not encode array values, so a search for "ATP & WTA #1" would split the link.
+		return admin_url( 'admin.php' ) . '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
+	}
+
+	/**
+	 * Render the page.
+	 */
+	public static function render() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to view this page.', 'manny-wenas-seo' ), '', array( 'response' => 403 ) );
+		}
+		// Read-only filters in the URL, no state is changed: a nonce would only make the view impossible to bookmark.
+		$args   = self::parse_request( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$result = self::query( $args );
+		$pages  = max( 1, (int) ceil( $result['total'] / $args['per_page'] ) );
+		$args['paged'] = $result['paged'];
+		$ids = wp_list_pluck( $result['rows'], 'ID' );
+		if ( $ids ) {
+			// One query fills the post cache (edit links, titles, status) and one the meta cache, instead of a lookup per row.
+			// Another plugin's pre_get_posts can still narrow this query; the rows it misses are then loaded one by one, which is slower but not wrong.
+			get_posts(
+				array(
+					'include'                => $ids,
+					'post_type'              => array_values( array_unique( wp_list_pluck( $result['rows'], 'post_type' ) ) ), // Not 'any': that skips types excluded from search.
+					'post_status'            => 'any',
+					'orderby'                => 'none',
+					'numberposts'            => count( $ids ),
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => true,
+					'update_post_term_cache' => false,
+					'suppress_filters'       => true,
+				)
+			);
+		}
+
+		MWSEO_Admin::shell_open(
+			'overview',
+			__( 'SEO Overview', 'manny-wenas-seo' ),
+			__( 'See which posts have an SEO title, meta description and focus keyphrase. Nothing here is scored or changed.', 'manny-wenas-seo' )
+		);
+		self::render_filters( $args );
+		?>
+		<p class="mwseo-overview__note">
+			<?php
+			esc_html_e( 'The filters use what is stored. The cells show what the plugin reads for each post: a value stored by Manny Wenas SEO, Yoast SEO or Rank Math (with its source), or a value other code changes while it is read, for example through a metadata filter. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead.', 'manny-wenas-seo' );
+			?>
+		</p>
+		<p class="mwseo-overview__count">
+			<?php
+			/* translators: %s: number of posts. */
+			echo esc_html( sprintf( _n( '%s post', '%s posts', $result['total'], 'manny-wenas-seo' ), number_format_i18n( $result['total'] ) ) );
+			?>
+		</p>
+		<?php
+		self::render_table( $result['rows'] );
+		if ( $pages > 1 ) {
+			$links = paginate_links(
+				array(
+					'base'      => self::url( $args, array( 'paged' => 1 ) ) . '&paged=%#%',
+					'format'    => '',
+					'current'   => $args['paged'],
+					'total'     => $pages,
+					'prev_text' => __( '&laquo; Previous', 'manny-wenas-seo' ),
+					'next_text' => __( 'Next &raquo;', 'manny-wenas-seo' ),
+				)
+			);
+			if ( $links ) {
+				echo '<div class="mwseo-overview__pages">' . wp_kses_post( $links ) . '</div>';
+			}
+		}
+		?>
+		<p class="mwseo-overview__return">
+			<a href="<?php echo esc_url( self::url( $args ) ); ?>"><?php esc_html_e( 'Link to this view', 'manny-wenas-seo' ); ?></a>
+		</p>
+		<?php
+		MWSEO_Admin::shell_close();
+	}
+
+	/**
+	 * The filter form (GET, so a filtered view has its own URL).
+	 *
+	 * @param array $args Cleaned request.
+	 */
+	private static function render_filters( array $args ) {
+		$missing_labels = array(
+			'title' => __( 'No SEO title set', 'manny-wenas-seo' ),
+			'desc'  => __( 'No description set', 'manny-wenas-seo' ),
+			'focus' => __( 'No keyphrase set', 'manny-wenas-seo' ),
+		);
+		?>
+		<form method="get" class="mwseo-card mwseo-overview__filters">
+			<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
+			<p>
+				<label for="mwseo-ov-type"><?php esc_html_e( 'Post type', 'manny-wenas-seo' ); ?></label>
+				<select id="mwseo-ov-type" name="post_type">
+					<option value=""><?php esc_html_e( 'All', 'manny-wenas-seo' ); ?></option>
+					<?php foreach ( self::post_types() as $type ) : ?>
+						<?php $object = get_post_type_object( $type ); ?>
+						<option value="<?php echo esc_attr( $type ); ?>" <?php selected( $args['post_type'], $type ); ?>><?php echo esc_html( $object ? $object->labels->name : $type ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<label for="mwseo-ov-status"><?php esc_html_e( 'Status', 'manny-wenas-seo' ); ?></label>
+				<select id="mwseo-ov-status" name="post_status">
+					<option value="any" <?php selected( $args['post_status'], 'any' ); ?>><?php esc_html_e( 'All', 'manny-wenas-seo' ); ?></option>
+					<?php foreach ( self::statuses() as $slug => $label ) : ?>
+						<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $args['post_status'], $slug ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<label for="mwseo-ov-per"><?php esc_html_e( 'Per page', 'manny-wenas-seo' ); ?></label>
+				<select id="mwseo-ov-per" name="per_page">
+					<?php foreach ( array( 25, 50, 100 ) as $n ) : ?>
+						<option value="<?php echo esc_attr( $n ); ?>" <?php selected( $args['per_page'], $n ); ?>><?php echo esc_html( $n ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</p>
+			<fieldset>
+				<legend><?php esc_html_e( 'Show only posts where', 'manny-wenas-seo' ); ?></legend>
+				<?php foreach ( $missing_labels as $field => $label ) : ?>
+					<label class="mwseo-overview__check">
+						<input type="checkbox" name="missing[]" value="<?php echo esc_attr( $field ); ?>" <?php checked( in_array( $field, $args['missing'], true ) ); ?>>
+						<?php echo esc_html( $label ); ?>
+					</label>
+				<?php endforeach; ?>
+				<span class="description"><?php esc_html_e( 'Several choices must all apply.', 'manny-wenas-seo' ); ?></span>
+			</fieldset>
+			<p>
+				<label for="mwseo-ov-s"><?php esc_html_e( 'Search', 'manny-wenas-seo' ); ?></label>
+				<input type="search" id="mwseo-ov-s" name="s" value="<?php echo esc_attr( $args['s'] ); ?>" class="regular-text">
+				<button type="submit" class="button button-primary"><?php esc_html_e( 'Apply', 'manny-wenas-seo' ); ?></button>
+				<span class="description"><?php esc_html_e( 'Searches post titles and post IDs only, not the content or the SEO fields.', 'manny-wenas-seo' ); ?></span>
+			</p>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The list itself.
+	 *
+	 * @param object[] $rows Posts of the current page.
+	 */
+	private static function render_table( array $rows ) {
+		if ( ! $rows ) {
+			echo '<p>' . esc_html__( 'No posts match this view.', 'manny-wenas-seo' ) . '</p>';
+			return;
+		}
+		?>
+		<table class="widefat striped mwseo-overview__table">
+			<thead>
+				<tr>
+					<th scope="col"><?php esc_html_e( 'Post', 'manny-wenas-seo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Status', 'manny-wenas-seo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'SEO title', 'manny-wenas-seo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Meta description', 'manny-wenas-seo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Keyphrase', 'manny-wenas-seo' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Modified', 'manny-wenas-seo' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+				<?php foreach ( $rows as $row ) : ?>
+					<?php
+					$id     = (int) $row->ID;
+					$status = get_post_status_object( $row->post_status );
+					$link   = get_edit_post_link( $id );
+					$title  = '' !== trim( $row->post_title ) ? $row->post_title : __( '(no title)', 'manny-wenas-seo' );
+					?>
+					<tr>
+						<td>
+							<?php if ( $link ) : ?>
+								<a href="<?php echo esc_url( $link ); ?>"><strong><?php echo esc_html( $title ); ?></strong></a>
+							<?php else : ?>
+								<strong><?php echo esc_html( $title ); ?></strong>
+							<?php endif; ?>
+							<span class="mwseo-overview__id">
+								<?php
+								/* translators: %d: post ID. */
+								echo esc_html( sprintf( __( 'ID %d', 'manny-wenas-seo' ), $id ) );
+								?>
+							</span>
+						</td>
+						<td><?php echo esc_html( $status ? $status->label : $row->post_status ); ?></td>
+						<td><?php self::render_value( $id, 'title' ); ?></td>
+						<td><?php self::render_value( $id, 'desc' ); ?></td>
+						<td><?php self::render_value( $id, 'focus' ); ?></td>
+						<td><?php echo esc_html( mysql2date( get_option( 'date_format' ), $row->post_modified ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * One cell: the effective value and where it comes from, or "Not set".
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Field key.
+	 */
+	private static function render_value( $post_id, $key ) {
+		$value = MWSEO_Meta::get( $post_id, $key );
+		if ( '' === $value ) {
+			echo '<span class="mwseo-overview__empty">' . esc_html__( 'Not set', 'manny-wenas-seo' ) . '</span>';
+			return;
+		}
+		$source = self::source_label( self::source( $post_id, $key ) );
+		if ( 'desc' === $key && mb_strlen( $value ) > 110 ) {
+			echo '<details><summary>' . esc_html( mb_substr( $value, 0, 110 ) ) . '&hellip;</summary>' . esc_html( $value ) . '</details>';
+		} else {
+			echo esc_html( $value );
+		}
+		if ( '' !== $source ) {
+			echo ' <span class="mwseo-overview__source">' . esc_html( $source ) . '</span>';
+		}
+	}
+}

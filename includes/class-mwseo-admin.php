@@ -110,7 +110,7 @@ class MWSEO_Admin {
 	/**
 	 * Open the common layout: brand lockup, navigation and the page header.
 	 *
-	 * @param string $current     'setup', 'import' or 'settings:<section>'.
+	 * @param string $current     'setup', 'import', 'overview' or 'settings:<section>'.
 	 * @param string $title       Page title.
 	 * @param string $description Short description under the title.
 	 */
@@ -135,6 +135,7 @@ class MWSEO_Admin {
 						<?php endforeach; ?>
 						<li class="mwseo-nav__group" id="mwseo-nav-tools"><?php esc_html_e( 'Tools', 'manny-wenas-seo' ); ?></li>
 						<?php self::nav_item( admin_url( 'admin.php?page=mw-seo-import' ), __( 'Import', 'manny-wenas-seo' ), 'import' === $current, true ); ?>
+						<?php self::nav_item( admin_url( 'admin.php?page=mwseo-overview' ), __( 'SEO Overview', 'manny-wenas-seo' ), 'overview' === $current, true ); ?>
 					</ul>
 				</nav>
 				<div class="mwseo-main">

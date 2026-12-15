@@ -205,7 +205,7 @@ foreach ( $sections as $slug => $label ) {
 			echo "  missing field {$f[0]} in $slug\n";
 		}
 	}
-	$nav_ok = $nav_ok && 7 === substr_count( $html, 'mwseo-nav__link is-nested' ) + substr_count( $html, 'mwseo-nav__link is-active is-nested' ) - 1
+	$nav_ok = $nav_ok && 8 === substr_count( $html, 'mwseo-nav__link is-nested' ) + substr_count( $html, 'mwseo-nav__link is-active is-nested' ) - 1
 		&& has( $html, 'aria-current="page"' ) && has( $html, 'mwseo-savebar' ) && has( $html, '<h1>' . esc_html( $label ) . '</h1>' );
 }
 unset( $_GET['tab'] );

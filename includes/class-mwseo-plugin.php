@@ -54,6 +54,9 @@ final class MWSEO_Plugin {
 		MWSEO_Gsc::init();
 		MWSEO_Abilities::init();
 		MWSEO_Importer::init();
+		if ( is_admin() ) {
+			MWSEO_Overview::init();
+		}
 		MWSEO_Trends::init();
 	}
 

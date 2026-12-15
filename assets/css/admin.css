@@ -165,3 +165,18 @@
 @media (prefers-reduced-motion: reduce) {
 	.mwseo-import__bar-fill { transition: none; }
 }
+
+/* SEO Overview (read-only list) */
+.mwseo-overview__filters label { margin: 0 6px 0 12px; }
+.mwseo-overview__filters label:first-child { margin-left: 0; }
+.mwseo-overview__filters fieldset { margin: 0 0 12px; padding: 0; border: 0; }
+.mwseo-overview__filters legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.mwseo-overview__filters .mwseo-overview__check { display: inline-block; margin: 0 16px 0 0; }
+.mwseo-overview__note, .mwseo-overview__count { color: var(--mwseo-muted); max-width: 70em; }
+.mwseo-overview__table td, .mwseo-overview__table th { vertical-align: top; }
+.mwseo-overview__id { display: block; font-size: 12px; color: var(--mwseo-muted); }
+.mwseo-overview__empty { color: var(--mwseo-muted); font-style: italic; }
+.mwseo-overview__source { display: inline-block; font-size: 11px; color: var(--mwseo-muted); border: 1px solid var(--mwseo-border); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.mwseo-overview__pages { margin: 12px 0; }
+.mwseo-overview__pages .page-numbers { display: inline-block; padding: 3px 8px; }
+.mwseo-overview__return { margin-top: 16px; }
