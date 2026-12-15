@@ -394,7 +394,7 @@ class MWSEO_Overview {
 		?>
 		<p class="mwseo-overview__note">
 			<?php
-			esc_html_e( 'The columns show what is stored, not what the site prints. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead, and a value stored there is shown here with its source.', 'manny-wenas-seo' );
+			esc_html_e( 'The columns show what is stored, not what the site prints. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead, and a value stored there is shown here with its source. Values that other code changes on the fly, for example through a metadata filter, are not seen here.', 'manny-wenas-seo' );
 			?>
 		</p>
 		<p class="mwseo-overview__count">
