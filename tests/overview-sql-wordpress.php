@@ -456,6 +456,9 @@ $pages_seen = 0;
 foreach ( $hrefs as $href ) {
 	parse_str( (string) wp_parse_url( $href, PHP_URL_QUERY ), $q );
 	if ( ! isset( $q['s'] ) ) {
+		if ( isset( $q['paged'] ) ) {
+			$bad_url[] = 'page link without the search: ' . $href;
+		}
 		continue;
 	}
 	if ( $q['s'] !== $tricky ) {
@@ -474,6 +477,25 @@ foreach ( $hrefs as $href ) {
 		$bad_url[] = 'page 2 has ' . count( $r['rows'] ) . ' rows, want 5';
 	}
 }
+// The shared link must carry the search and be the same request when opened (REQUEST_URI as WordPress sees it).
+preg_match( '/<a href=[\'"]([^\'"]+)[\'"]>\s*Link to this view/', $html, $share );
+$share_url = isset( $share[1] ) ? html_entity_decode( $share[1] ) : '';
+parse_str( (string) wp_parse_url( $share_url, PHP_URL_QUERY ), $sq );
+if ( ! isset( $sq['s'] ) || $sq['s'] !== $tricky ) {
+	$bad_url[] = 'shared link lost the search: ' . $share_url;
+}
+$_SERVER['REQUEST_URI'] = (string) wp_parse_url( $share_url, PHP_URL_PATH ) . '?' . (string) wp_parse_url( $share_url, PHP_URL_QUERY );
+$_GET = wp_slash( $sq );
+ob_start();
+MWSEO_Overview::render();
+$html2 = ob_get_clean();
+preg_match_all( '/href=[\'"]([^\'"]*paged=[^\'"]*)[\'"]/', $html2, $m2 );
+foreach ( $m2[1] as $href ) {
+	parse_str( (string) wp_parse_url( html_entity_decode( $href ), PHP_URL_QUERY ), $q2 );
+	if ( ! isset( $q2['s'] ) || $q2['s'] !== $tricky ) {
+		$bad_url[] = 'page link from the opened shared link lost the search: ' . $href;
+	}
+}
 ov_check( ! $bad_url && $pages_seen >= 1, 'search with & # + % \\ _: form, "Link to this view" and page links keep it; ' . $pages_seen . ' page link(s); ' . implode( ' | ', array_slice( $bad_url, 0, 3 ) ) );
 $_GET = wp_slash( array( 'page' => 'mwseo-overview', 's' => $tricky, 'paged' => '99', 'per_page' => '25' ) );
 ob_start();
@@ -482,6 +504,57 @@ ob_end_clean();
 $r = MWSEO_Overview::query( MWSEO_Overview::parse_request( wp_unslash( $_GET ) ) );
 ov_check( 2 === $r['paged'] && 5 === count( $r['rows'] ), 'page number past the end falls back to the last page without a second count' );
 $_GET = array();
+
+// ---- 4c. Types excluded from search, private and scheduled posts: the page still costs a fixed number of queries ----
+register_post_type( 'sx_hidden', array( 'public' => true, 'exclude_from_search' => true, 'show_ui' => true ) );
+$hid  = array();
+$rows = array(
+	array( 'publish', 'sx_hidden' ), array( 'private', 'sx_hidden' ), array( 'future', 'sx_hidden' ), array( 'draft', 'sx_hidden' ),
+	array( 'private', 'post' ), array( 'future', 'post' ), array( 'publish', 'page' ), array( 'draft', 'page' ),
+);
+$specs = array();
+foreach ( $rows as $i => $r ) {
+	$specs[] = array( array(), 100000 + $i, $r[1], $r[0] ); // Newest first, so they sit on page 1 of the list.
+}
+$hid    = ov_seed( $specs, $offset );
+$offset += 20;
+$old_opt = get_option( MWSEO_Options::KEY );
+$saved   = is_array( $old_opt ) ? $old_opt : array();
+update_option( MWSEO_Options::KEY, array_merge( $saved, array( 'post_types' => array( 'post', 'page', 'sx_hidden' ) ) ) );
+$ref = new ReflectionProperty( 'MWSEO_Options', 'cache' );
+$ref->setAccessible( true );
+$ref->setValue( null, null );
+$_GET = array( 'page' => 'mwseo-overview', 's' => 'sx-', 'post_status' => 'any', 'per_page' => '100' );
+wp_cache_flush();
+$n0 = $wpdb->num_queries;
+ob_start();
+MWSEO_Overview::render();
+$html3 = ob_get_clean();
+$used  = $wpdb->num_queries - $n0;
+$shown = 0;
+foreach ( $hid as $id ) {
+	$shown += preg_match( '/post=' . $id . '(&|&amp;|&#038;)action=edit/', $html3 ) ? 1 : 0;
+}
+ov_check( 8 === $shown, "excluded type, private and scheduled posts all listed with an edit link ($shown of 8)" );
+$all_rows = (int) substr_count( $html3, '<tr>' ) - 1;
+ov_check( $used <= 12, "render costs a fixed number of queries with $all_rows rows ($used queries, limit 12)" );
+// A filter that fills an empty stored value is outside the list filter by decision: the post is listed as missing, the cell shows what get() returns.
+$fid = ov_seed( array( array( array( array( '_mwseo_desc', '' ) ), 0, 'post', 'publish' ) ), $offset );
+$offset += 5;
+add_filter( 'get_post_metadata', $fn = static function ( $v, $oid, $key ) use ( $fid ) { return ( $oid === $fid[0] && '_mwseo_desc' === $key ) ? array( 'from a filter' ) : $v; }, 10, 3 );
+ov_fresh( $fid );
+$cell_value = MWSEO_Meta::get( $fid[0], 'desc' );
+$listed     = isset( ov_sql_set( $fid, 'desc' )[ $fid[0] ] );
+remove_filter( 'get_post_metadata', $fn, 10 );
+ov_check( 'from a filter' === $cell_value && ! $listed, 'documented gap: a metadata filter changes the cell (get()) but not the stored-value filter' );
+if ( false === $old_opt ) {
+	delete_option( MWSEO_Options::KEY );
+} else {
+	update_option( MWSEO_Options::KEY, $old_opt );
+}
+$ref->setValue( null, null );
+$_GET = array();
+$_SERVER['REQUEST_URI'] = '';
 
 // ---- 5. Speed: 20,000 more posts, medians of ten runs -----------------------------------------------
 if ( getenv( 'MWSEO_OVERVIEW_BENCH' ) ) {
