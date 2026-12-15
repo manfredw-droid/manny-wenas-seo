@@ -160,6 +160,16 @@ class MWSEO_Rest {
 	 */
 	public static function analyze_post( $post ) {
 		$id = $post->ID;
+
+		// Blocks that list other posts would otherwise count their titles, excerpts and
+		// links as this post's own text, which the editor's live analysis never sees.
+		add_filter( 'pre_render_block', array( __CLASS__, 'skip_listing_block' ), 10, 2 );
+		try {
+			$content = apply_filters( 'the_content', $post->post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+		} finally {
+			remove_filter( 'pre_render_block', array( __CLASS__, 'skip_listing_block' ), 10 );
+		}
+
 		return MWSEO_Analyzer::analyze(
 			array(
 				'title'   => MWSEO_Meta::get( $id, 'title' ),
@@ -167,9 +177,45 @@ class MWSEO_Rest {
 				'slug'    => $post->post_name,
 				'focus'   => MWSEO_Meta::get( $id, 'focus' ),
 				'related' => MWSEO_Meta::get( $id, 'related' ),
-				'content' => apply_filters( 'the_content', $post->post_content ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+				'content' => $content,
 			)
 		);
+	}
+
+	/**
+	 * During stored-post analysis only: render nothing for blocks that pull in other content.
+	 *
+	 * @param string|null $pre_render   Short-circuit value.
+	 * @param array       $parsed_block Parsed block.
+	 * @return string|null
+	 */
+	public static function skip_listing_block( $pre_render, $parsed_block ) {
+		/**
+		 * Filters the blocks left out of the stored SEO analysis because they show other posts' content.
+		 *
+		 * @param string[] $blocks Block names.
+		 */
+		$skip = (array) apply_filters(
+			'mwseo_analysis_skipped_blocks',
+			array(
+				'mannywenas/featured-slider',
+				'core/latest-posts',
+				'core/latest-comments',
+				'core/query',
+				'core/rss',
+				'core/archives',
+				'core/categories',
+				'core/tag-cloud',
+				'core/calendar',
+				'core/page-list',
+				'core/navigation',
+				'core/template-part',
+			)
+		);
+		if ( isset( $parsed_block['blockName'] ) && in_array( $parsed_block['blockName'], $skip, true ) ) {
+			return '';
+		}
+		return $pre_render;
 	}
 
 	/**

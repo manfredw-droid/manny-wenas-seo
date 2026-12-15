@@ -453,7 +453,13 @@ class MWSEO_Sitemaps {
 	}
 
 	/**
-	 * Google News sitemap: posts published in the last 2 days.
+	 * Google News sitemap: posts published in the last 2 days carry <news:news> data.
+	 *
+	 * Google's news sitemap guidance allows an article older than 2 days to stay in the file
+	 * as long as its <news:news> data is removed. A few of the newest older posts are listed
+	 * that way, so a quiet spell without new posts leaves a valid sitemap that still has
+	 * <url> entries, instead of an empty <urlset> that Search Console reports as
+	 * "Missing XML tag: url".
 	 */
 	private static function news() {
 		$extra = array(
@@ -471,6 +477,19 @@ class MWSEO_Sitemaps {
 				. '<news:publication_date>' . esc_xml( get_post_time( 'c', true, $id ) ) . '</news:publication_date>'
 				. '<news:title>' . esc_xml( get_the_title( $id ) ) . '</news:title></news:news>';
 			self::url( get_permalink( $id ), '', $inner );
+		}
+
+		// Older posts: URL and last-modified date only, no <news:news> data.
+		$older = array(
+			'posts_per_page' => 10,
+			'date_query'     => array(
+				array(
+					'before' => '2 days ago',
+				),
+			),
+		);
+		foreach ( self::post_ids( array( 'post' ), 1, $older ) as $id ) {
+			self::url( get_permalink( $id ), get_post_modified_time( 'c', true, $id ) );
 		}
 	}
 

@@ -321,18 +321,18 @@ class MWSEO_Importer {
 	private static function script_data(): array {
 		return array(
 			'nativeSources' => array( 'yoast', 'rankmath' ),
-			'outcomes' => array(
+			'outcomes'      => array(
 				'would_change' => __( 'Would change', 'manny-wenas-seo' ),
-				'changed' => __( 'Changed', 'manny-wenas-seo' ),
-				'matched' => __( 'Already matches', 'manny-wenas-seo' ),
-				'conflict' => __( 'Preserved native value', 'manny-wenas-seo' ),
-				'unsupported' => __( 'Unsupported or unresolved', 'manny-wenas-seo' ),
-				'invalid' => __( 'Invalid value', 'manny-wenas-seo' ),
-				'failed' => __( 'Write failed', 'manny-wenas-seo' ),
+				'changed'      => __( 'Changed', 'manny-wenas-seo' ),
+				'matched'      => __( 'Already matches', 'manny-wenas-seo' ),
+				'conflict'     => __( 'Preserved native value', 'manny-wenas-seo' ),
+				'unsupported'  => __( 'Unsupported or unresolved', 'manny-wenas-seo' ),
+				'invalid'      => __( 'Invalid value', 'manny-wenas-seo' ),
+				'failed'       => __( 'Write failed', 'manny-wenas-seo' ),
 			),
-			'fieldMaps' => static::get_field_maps_for_js(),
-			'batchSize' => (int) static::BATCH_SIZE,
-			'i18n'      => array(
+			'fieldMaps'     => static::get_field_maps_for_js(),
+			'batchSize'     => (int) static::BATCH_SIZE,
+			'i18n'          => array(
 				'seo_title'                                => __( 'SEO title', 'manny-wenas-seo' ),
 				'meta_description'                         => __( 'Meta description', 'manny-wenas-seo' ),
 				'focus_keyphrase'                          => __( 'Focus keyphrase', 'manny-wenas-seo' ),
@@ -714,13 +714,18 @@ JS;
 			$out[ $slug ] = $config['fields'];
 			if ( in_array( $slug, array( 'yoast', 'rankmath' ), true ) ) {
 				foreach ( $out[ $slug ] as $key => $field ) {
-					$native = array( 'title' => 'title', 'description' => 'desc', 'focus_kw' => 'focus', 'cornerstone' => 'cornerstone' );
+					$native               = array(
+						'title'       => 'title',
+						'description' => 'desc',
+						'focus_kw'    => 'focus',
+						'cornerstone' => 'cornerstone',
+					);
 					$out[ $slug ][ $key ] = isset( $native[ $field ] ) ? '_mwseo_' . $native[ $field ] : __( 'Unsupported — retained at source', 'manny-wenas-seo' );
 				}
 				unset( $out[ $slug ]['rank_math_og_content_image'], $out[ $slug ]['rank_math_twitter_image_url'] );
 				if ( 'rankmath' === $slug ) {
 					$out[ $slug ]['rank_math_facebook_image'] = __( 'Unsupported — retained at source', 'manny-wenas-seo' );
-					$out[ $slug ]['rank_math_twitter_image'] = __( 'Unsupported — retained at source', 'manny-wenas-seo' );
+					$out[ $slug ]['rank_math_twitter_image']  = __( 'Unsupported — retained at source', 'manny-wenas-seo' );
 				}
 			}
 		}
@@ -801,13 +806,13 @@ JS;
 		// Fetch one batch ordered by ID for stable pagination.
 		$query = new WP_Query( $query_args );
 
-		$imported  = 0;
-		$skipped   = 0;
-		$unchanged = 0;
-		$errors    = 0;
-		$native = in_array( $source, array( 'yoast', 'rankmath' ), true );
-		$field_outcomes = array_fill_keys( array( 'would_change', 'changed', 'matched', 'conflict', 'unsupported', 'invalid', 'failed' ), 0 );
-		$details = array();
+		$imported        = 0;
+		$skipped         = 0;
+		$unchanged       = 0;
+		$errors          = 0;
+		$native          = in_array( $source, array( 'yoast', 'rankmath' ), true );
+		$field_outcomes  = array_fill_keys( array( 'would_change', 'changed', 'matched', 'conflict', 'unsupported', 'invalid', 'failed' ), 0 );
+		$details         = array();
 		$details_omitted = 0;
 
 		foreach ( $query->posts as $post_id ) {
@@ -828,7 +833,7 @@ JS;
 					}
 					if ( in_array( 'changed', $statuses, true ) ) {
 						++$imported;
-					} elseif ( empty( $result ) || count( array_unique( $statuses ) ) === 1 && 'matched' === $statuses[0] ) {
+					} elseif ( empty( $result ) || ( 1 === count( array_unique( $statuses ) ) && 'matched' === $statuses[0] ) ) {
 						++$unchanged;
 					} else {
 						++$skipped;
@@ -851,7 +856,12 @@ JS;
 				if ( $native ) {
 					++$field_outcomes['failed'];
 					if ( count( $details ) < 100 ) {
-						$details[] = array( 'post_id' => (int) $post_id, 'field' => 'post', 'status' => 'failed', 'reason' => 'Source read/planning failed; review this post before retrying.' );
+						$details[] = array(
+							'post_id' => (int) $post_id,
+							'field'   => 'post',
+							'status'  => 'failed',
+							'reason'  => 'Source read/planning failed; review this post before retrying.',
+						);
 					} else {
 						++$details_omitted;
 					}
@@ -864,16 +874,16 @@ JS;
 
 		wp_send_json_success(
 			array(
-				'imported'    => $imported,
-				'skipped'     => $skipped,
-				'unchanged'   => $unchanged,
-				'errors'      => $errors,
-				'processed'   => $processed,
-				'total'       => $total,
-				'next_offset' => $processed,
-				'done'        => $count < $batch_size,
-				'field_outcomes' => $field_outcomes,
-				'details' => $details,
+				'imported'        => $imported,
+				'skipped'         => $skipped,
+				'unchanged'       => $unchanged,
+				'errors'          => $errors,
+				'processed'       => $processed,
+				'total'           => $total,
+				'next_offset'     => $processed,
+				'done'            => $count < $batch_size,
+				'field_outcomes'  => $field_outcomes,
+				'details'         => $details,
 				'details_omitted' => $details_omitted,
 			)
 		);
@@ -891,13 +901,22 @@ JS;
 		if ( 'rankmath' === $source ) {
 			// The old OG key is a content-image cache, not the configured social image.
 			$fields['rank_math_facebook_image'] = 'og_image';
-			$fields['rank_math_twitter_image'] = 'twitter_image';
+			$fields['rank_math_twitter_image']  = 'twitter_image';
 		}
-		$native = array( 'title' => 'title', 'description' => 'desc', 'focus_kw' => 'focus', 'cornerstone' => 'cornerstone' );
+		$native     = array(
+			'title'       => 'title',
+			'description' => 'desc',
+			'focus_kw'    => 'focus',
+			'cornerstone' => 'cornerstone',
+		);
 		$candidates = array();
-		$out = array();
-		$report = static function ( $field, $status, $reason ) use ( &$out ) {
-			$out[] = array( 'field' => $field, 'status' => $status, 'reason' => $reason );
+		$out        = array();
+		$report     = static function ( $field, $status, $reason ) use ( &$out ) {
+			$out[] = array(
+				'field'  => $field,
+				'status' => $status,
+				'reason' => $reason,
+			);
 		};
 		foreach ( $fields as $key => $field ) {
 			if ( ! metadata_exists( 'post', $post_id, $key ) ) {
@@ -912,7 +931,7 @@ JS;
 				continue;
 			}
 			if ( 'cornerstone' === $field ) {
-				$true = 'yoast' === $source ? array( true, 1, '1', 'true' ) : array( 'on' );
+				$true  = 'yoast' === $source ? array( true, 1, '1', 'true' ) : array( 'on' );
 				$false = 'yoast' === $source ? array( false, 0, '0', 'false' ) : array( 'off' );
 				if ( in_array( $raw, $true, true ) ) {
 					$value = '1';
@@ -936,8 +955,15 @@ JS;
 				if ( 'title' === $field ) {
 					// Site-specific separators and Yoast's custom site name are not equivalent.
 					$tokens = 'yoast' === $source
-						? array( '%%title%%' => '%%title%%', '%%sitedesc%%' => '%%tagline%%' )
-						: array( '%title%' => '%%title%%', '%sitename%' => '%%sitename%%', '%sitedesc%' => '%%tagline%%' );
+						? array(
+							'%%title%%'    => '%%title%%',
+							'%%sitedesc%%' => '%%tagline%%',
+						)
+						: array(
+							'%title%'    => '%%title%%',
+							'%sitename%' => '%%sitename%%',
+							'%sitedesc%' => '%%tagline%%',
+						);
 					preg_match_all( $pattern, $raw, $matches );
 					if ( array_diff( $matches[0], array_keys( $tokens ) ) ) {
 						$report( $key, 'unsupported', 'Title token lacks a verified native equivalent; separator/custom-site-name conversion needs separate approval.' );
@@ -947,7 +973,7 @@ JS;
 				}
 				if ( 'focus_kw' === $field && 'rankmath' === $source ) {
 					$phrases = array_values( array_filter( array_map( 'trim', explode( ',', $raw ) ), static fn( $phrase ) => '' !== $phrase ) );
-					$raw = $phrases[0] ?? '';
+					$raw     = $phrases[0] ?? '';
 					if ( count( $phrases ) > 1 ) {
 						$report( $key, 'unsupported', 'Additional keyphrases retained at source; related keyphrases remain untouched.' );
 					}
@@ -993,8 +1019,11 @@ JS;
 			} elseif ( array_diff( $raw, array( 'index', 'noindex', 'follow', 'nofollow', 'noarchive', 'noimageindex', 'nosnippet' ) ) ) {
 				$report( 'rank_math_robots', 'unsupported', 'Unrecognized directive may affect indexing/following; all flags preserved.' );
 			} else {
-				foreach ( array( 'noindex' => 'index', 'nofollow' => 'follow' ) as $negative => $positive ) {
-					$deny = in_array( $negative, $raw, true );
+				foreach ( array(
+					'noindex'  => 'index',
+					'nofollow' => 'follow',
+				) as $negative => $positive ) {
+					$deny  = in_array( $negative, $raw, true );
 					$allow = in_array( $positive, $raw, true );
 					if ( $deny === $allow ) {
 						$report( 'rank_math_robots:' . $negative, 'unsupported', 'Conflicting or absent explicit directive; native flag preserved.' );
@@ -1010,7 +1039,7 @@ JS;
 
 		foreach ( $candidates as $key => $value ) {
 			try {
-				$exists = metadata_exists( 'post', $post_id, $key );
+				$exists   = metadata_exists( 'post', $post_id, $key );
 				$existing = get_post_meta( $post_id, $key, true );
 				if ( $exists && static::stored_matches( $key, $existing, $value ) ) {
 					$report( $key, 'matched', 'Native value already matches.' );
@@ -1020,7 +1049,7 @@ JS;
 					$report( $key, 'would_change', 'Preview only; no write attempted.' );
 				} else {
 					// Unique add avoids deliberately overwriting a record created after the check.
-					$saved = $exists ? update_post_meta( $post_id, $key, wp_slash( $value ) ) : add_post_meta( $post_id, $key, wp_slash( $value ), true );
+					$saved   = $exists ? update_post_meta( $post_id, $key, wp_slash( $value ) ) : add_post_meta( $post_id, $key, wp_slash( $value ), true );
 					$matches = metadata_exists( 'post', $post_id, $key ) && static::stored_matches( $key, get_post_meta( $post_id, $key, true ), $value );
 					$report( $key, $matches ? ( false === $saved ? 'matched' : 'changed' ) : 'failed', $matches ? 'Stored value verified.' : 'Requested value was not stored; no rollback or cleanup attempted.' );
 				}

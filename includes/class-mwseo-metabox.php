@@ -159,6 +159,13 @@ class MWSEO_Metabox {
 		$existing = $query->get( 'meta_query' );
 		$clause   = MWSEO_Meta::cornerstone_candidate_meta_query();
 		$query->set( 'mwseo_effective_cornerstone', 1 );
-		$query->set( 'meta_query', $existing ? array( 'relation' => 'AND', $existing, $clause ) : $clause ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		$query->set(
+			'meta_query',
+			$existing ? array(
+				'relation' => 'AND',
+				$existing,
+				$clause,
+			) : $clause
+		); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 	}
 }

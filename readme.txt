@@ -3,47 +3,58 @@ Contributors: mannywenas
 Donate link: https://paypal.me/manfr3dw
 Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.9.3
+Stable tag: 1.0.9.8
 License: GPLv2 or later
 
-Lean SEO: semantic keyphrase scoring, connected JSON-LD schema, sitemaps, llms.txt, Search Console and AI-agent abilities.
+SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
 
 == Description ==
 
-Write it your way.
+**Write it your way.**
 
-At a conference in 2011, journalists asked whether they really needed to repeat a keyphrase fifteen times in an article to rank in Google.
+I built Manny Wenas SEO after watching an SEO score improve when I repeated a keyphrase in an article that was already finished. The score went up. The writing got worse.
 
-The answer was yes.
+Manny Wenas SEO helps you check how clearly a post describes its subject without setting a keyword-density target. Its score summarizes automated checks. It cannot judge your writing or promise search traffic.
 
-That answer stayed with me. Years later, I found myself adding awkward repetitions to an otherwise finished article because my SEO plugin said the keyword density was too low. The score improved. The story didn’t.
+In the WordPress block editor, you can:
 
-That is why I built Manny Wenas SEO.
+* Add one focus keyphrase and up to two related keyphrases.
+* Review checks for the SEO title, meta description, opening text, headings and URL slug.
+* Set an SEO title, meta description and indexing options.
+* Preview and review your SEO information before saving the post.
+* Optionally connect Google Search Console to see queries associated with a post.
 
-Manny Wenas SEO helps you make your subject clear using semantic matching rather than requiring the same exact phrase everywhere. There is no keyword-density target to chase. Its score reflects the checks it can perform — not the quality of your ideas, your voice or your story.
+The plugin also provides Open Graph and X cards, connected JSON-LD structured data, XML sitemaps, an HTML sitemap shortcode, and controls for WordPress's virtual robots.txt and llms.txt.
 
-Five placement checks cover the title, introduction, subheadings, slug and meta description. You remain the writer.
+**Your choices remain yours.** You do not have to repeat a phrase a set number of times or turn every indicator green. Save or update the post in WordPress to keep changes to its SEO fields.
 
-An optional Search Console connection shows you the actual queries people used to find your posts — inside WordPress, when you want it. The goal is simple: less time managing SEO, more time writing something worth reading.
+Manny Wenas SEO works in the block editor for post types that support custom fields. When Yoast SEO or Rank Math is active, Manny Wenas SEO defers its frontend SEO output to avoid duplicate tags and sitemaps. This lets you try its editor workflow before changing your existing SEO setup.
 
-* Focus keyphrase (semantic matching) plus up to two related keyphrases
-* SEO title, meta description, noindex/nofollow per post
-* Open Graph and X/Twitter cards
-* Sitemaps: posts, news, images, videos, categories, tags, authors, plus an HTML sitemap shortcode
-* robots.txt management and llms.txt built when requested (cornerstone content first)
-* Connected @graph JSON-LD, server-side rendered
-* Yoast SEO and Rank Math coexistence (we defer: no duplicate meta, schema or sitemaps)
-* Google Search Console (OAuth), per-post query data
-* WordPress Abilities API (WP 6.9+)
-* 0-100 SEO and readability score with a written verdict in the editor
+Redirects and 404 logging are available separately in Manny Wenas Redirect Manager. They are not required to use Manny Wenas SEO.
 
-From version 1.0.7 (Equinox), SEO controls require the WordPress block editor and a post type with custom-fields support. Classic edit screens and enabled post types without the required support show an explanation instead of SEO controls. The plugin does not add support to external post types.
+== Frequently Asked Questions ==
 
-Existing saved SEO metadata and frontend output continue to work independently of the editor. Save or update the post explicitly to persist changed SEO input: an author's draft autosave can update draft content while retaining the last explicitly saved SEO values. Recovery of unsaved draft SEO after a crash is not guaranteed.
+= Does the score predict my Google ranking? =
 
-Deliberately excluded: redirects, 404 monitor, analytics dashboard, AI writer.
+No. It reports the checks the plugin can perform. It does not measure the quality of an article or guarantee traffic.
+
+= Do I need to use a keyphrase a certain number of times? =
+
+No. Choose a phrase that describes the post, and use it naturally where it helps readers.
+
+= Can I try it alongside Yoast SEO or Rank Math? =
+
+Yes. While either plugin is active, Manny Wenas SEO defers its frontend SEO output. Check your settings and imported data before switching SEO plugins.
+
+= Does it work in the Classic Editor? =
+
+The SEO controls require the WordPress block editor and a post type with custom-fields support. Previously saved SEO information can still be used on the frontend.
+
+= Are SEO changes saved automatically? =
+
+Save the draft or update the post explicitly after changing SEO fields. A WordPress draft autosave may preserve the last saved SEO values rather than your latest unsaved edits.
 
 = Support development =
 
@@ -81,6 +92,27 @@ Terms of use: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 1.0.9.8 =
+* Fixed: the Google News sitemap now lists up to 10 older posts as plain URLs without News metadata, so it remains populated when no article was published in the last two days.
+
+= 1.0.9.7 =
+* Fixed: an untitled post or page now uses a readable name from its slug in the page title and breadcrumb schema, instead of leaving those names empty.
+
+= 1.0.9.6 =
+* Improved: category, tag, author, date and post type archives now get the same title format as posts (with the site name), instead of a bare name. Later pages of an archive get "Page 2" and so on.
+* Improved: date archives are set to noindex, since they only repeat lists of posts. Author archives stay indexable. Return false from the `mwseo_noindex_date_archives` filter to index date archives.
+
+= 1.0.9.5 =
+* Fixed: on Genesis sites, Genesis no longer switches its own SEO back on after Yoast SEO or Rank Math is removed, so pages no longer get a second canonical link or old Genesis titles and descriptions.
+* Fixed: Jetpack no longer prints its own Open Graph and Twitter tags next to ours. When Manny Wenas SEO defers to another SEO plugin, Jetpack's setting is left alone.
+* Fixed: automatic meta descriptions keep a space where a paragraph uses a line break (<br>) or where table cells meet, so words no longer run together.
+* Fixed: a static front page without its own SEO title now gets the site name (and tagline, if set) as its title, instead of the page's name, such as "Homepage".
+
+= 1.0.9.4 =
+* Updated compatibility with WordPress 7.2.
+* Fixed: stored-post SEO analysis no longer counts content from blocks that list other posts.
+* Improved: ability input rejects unsupported fields; editor and importer code formatting updated.
 
 = 1.0.9.3 =
 * Fixed: canonical URLs for separate posts pages and paginated content and archives, including PATHINFO permalinks. Unrelated tracking parameters are omitted from paginated archive canonicals.
