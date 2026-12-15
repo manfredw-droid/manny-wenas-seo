@@ -226,23 +226,27 @@ class MWSEO_Overview {
 		}
 		$statuses = 'any' === $args['post_status'] ? array_keys( self::statuses() ) : array( $args['post_status'] );
 
+		// Every value goes through its own $wpdb->prepare() call with a literal format string; the pieces are
+		// joined afterwards, so no prepare() call ever receives a built-up query.
+		$in = static function ( array $values ) use ( $wpdb ) {
+			$quoted = array();
+			foreach ( $values as $value ) {
+				$quoted[] = $wpdb->prepare( '%s', $value );
+			}
+			return implode( ', ', $quoted );
+		};
 		$where   = array();
-		$where[] = "{$wpdb->posts}.post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' )';
-		$params  = $types;
-		$where[] = "{$wpdb->posts}.post_status IN ( " . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )';
-		$params  = array_merge( $params, $statuses );
+		$where[] = "{$wpdb->posts}.post_type IN ( " . $in( $types ) . ' )';
+		$where[] = "{$wpdb->posts}.post_status IN ( " . $in( $statuses ) . ' )';
 		if ( '' !== $args['s'] ) {
 			$like = '%' . $wpdb->esc_like( $args['s'] ) . '%';
 			if ( ctype_digit( $args['s'] ) ) {
-				$where[]  = "( {$wpdb->posts}.ID = %d OR {$wpdb->posts}.post_title LIKE %s )";
-				$params[] = (int) $args['s'];
+				$where[] = $wpdb->prepare( "( {$wpdb->posts}.ID = %d OR {$wpdb->posts}.post_title LIKE %s )", (int) $args['s'], $like );
 			} else {
-				$where[] = "{$wpdb->posts}.post_title LIKE %s";
+				$where[] = $wpdb->prepare( "{$wpdb->posts}.post_title LIKE %s", $like );
 			}
-			$params[] = $like;
 		}
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names are fixed; values are placeholders.
-		$sql = $wpdb->prepare( implode( ' AND ', $where ), $params );
+		$sql = implode( ' AND ', $where );
 		foreach ( $args['missing'] as $field ) {
 			$sql .= ' AND NOT ' . self::set_sql( $field, "{$wpdb->posts}.ID" );
 		}
