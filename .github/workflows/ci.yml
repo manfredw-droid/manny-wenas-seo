@@ -106,6 +106,9 @@ jobs:
   plugin-check:
     name: Plugin Check
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # the action posts its result as a PR comment
     steps:
       - uses: actions/checkout@v5
       - name: Build the plugin as shipped
@@ -125,7 +128,7 @@ jobs:
             security
       - name: Keep the zip for testing
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: manny-wenas-seo-${{ github.sha }}
           path: dist/manny-wenas-seo.zip
