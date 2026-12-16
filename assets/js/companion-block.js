@@ -163,6 +163,39 @@
 
 	// --- UI -------------------------------------------------------------------
 
+	// Tabs, in the order of the writer's moment: the intent first, the structure after writing, then the packaging.
+	var TABS = [ 'focus', 'headings', 'checks', 'snippet', 'advanced' ];
+	// The chosen tab is a user preference in Manny's own core/preferences scope: it never touches the post.
+	var PREF_SCOPE = 'mwseo';
+	var PREF_KEY   = 'companionTab';
+	// Checks about one field are shown under that field (Snippet tab), not in the Checks tab.
+	var FIELD_CHECKS = { title: [ 'title_keyphrase' ], desc: [ 'desc_keyphrase' ], slug: [ 'slug_keyphrase', 'clean_slug' ] };
+	var FIELD_CHECK_IDS = [].concat( FIELD_CHECKS.title, FIELD_CHECKS.desc, FIELD_CHECKS.slug );
+	// Which tab holds a field a check can jump to.
+	var FIELD_TAB = { mwseo_focus: 'focus', mwseo_related_0: 'focus', mwseo_title: 'snippet', mwseo_desc: 'snippet' };
+
+	function savedTab() {
+		var prefs = wp.data.select( 'core/preferences' );
+		var value = prefs && prefs.get ? prefs.get( PREF_SCOPE, PREF_KEY ) : null;
+		return TABS.indexOf( value ) >= 0 ? value : 'focus';
+	}
+	function saveTab( name ) {
+		var prefs = wp.data.dispatch( 'core/preferences' );
+		if ( prefs && prefs.set && savedTab() !== name ) {
+			prefs.set( PREF_SCOPE, PREF_KEY, name );
+		}
+	}
+
+	/** WordPress's distraction-free mode: 'core' scope from 6.5, 'core/edit-post' before. */
+	function distractionFree( select ) {
+		var prefs = select( 'core/preferences' );
+		if ( ! prefs || ! prefs.get ) {
+			return false;
+		}
+		return !! ( prefs.get( 'core', 'distractionFree' ) || prefs.get( 'core/edit-post', 'distractionFree' ) );
+	}
+
+	/** Score and verdict. Neutral: the number and the words carry the meaning, not a colour. */
 	function Ring( props ) {
 		var res = props.res;
 		return el(
@@ -170,28 +203,58 @@
 			{ className: 'mwseo-cmp__head', 'aria-live': 'polite' },
 			el(
 				'div',
-				{ className: 'mwseo-ring mwseo-cmp__ring', 'data-state': core.ringState( res ), role: 'img', 'aria-label': t.checksScore + ( res ? ': ' + res.score : '' ) },
+				{ className: 'mwseo-ring mwseo-cmp__ring', role: 'img', 'aria-label': t.checksScore + ( res ? ': ' + res.score : '' ) },
 				el( 'span', null, res ? res.score : '–' )
 			),
 			el( 'strong', { className: 'mwseo-cmp__verdict' }, core.verdictText( res ) )
 		);
 	}
 
+	/** One check: points, message, and a way to the place it is about. */
+	function checkItem( c, act ) {
+		var action = act ? core.CHECK_ACTIONS[ c.id ] : null;
+		if ( action && action.skipWhenOwned && core.cfg.ownsTitle ) {
+			action = null;
+		}
+		return el(
+			'li',
+			{ key: c.id, className: 'mwseo-' + c.status },
+			el( 'span', { className: 'mwseo-pts' }, c.na ? t.na : c.points + '/' + c.max ),
+			' ' + c.message + ' ',
+			action ? el( Button, { variant: 'link', className: 'mwseo-cmp__go', onClick: function () {
+				act( action );
+			} }, t.jump + ' ' + ( t[ action.label ] || '' ) ) : null
+		);
+	}
+
+	/** The checks about one field, directly under it. */
+	function FieldChecks( props ) {
+		var list = ( props.res && props.res.checks || [] ).filter( function ( c ) {
+			return c.message && props.ids.indexOf( c.id ) >= 0;
+		} );
+		if ( ! list.length ) {
+			return null;
+		}
+		return el( 'ul', { className: 'mwseo-cmp__checks mwseo-cmp__checks--field' }, list.map( function ( c ) { return checkItem( c, null ); } ) );
+	}
+
 	/** Fields bind to core/editor metadata; mounting never creates edits. */
-	function SEOFields( props ) {
-		var meta = useSelect( function ( select ) {
+	function useMeta() {
+		return useSelect( function ( select ) {
 			return select( 'core/editor' ).getEditedPostAttribute( 'meta' );
 		}, [] );
+	}
+	function textField( meta, key, label, help, multiline ) {
+		return el( multiline ? wp.components.TextareaControl : wp.components.TextControl, {
+			id: 'mwseo_' + key, label: label, value: core.value( meta, key ) || '',
+			help: help, onChange: function ( next ) { core.edit( key, next ); }
+		} );
+	}
+
+	function FocusTab() {
+		var meta = useMeta();
 		if ( ! meta ) { return el( 'p', null, t.loading ); }
-		function value( key ) { return core.value( meta, key ); }
-		function text( key, label, help, multiline ) {
-			var current = value( key ) || '';
-			return el( multiline ? wp.components.TextareaControl : wp.components.TextControl, {
-				id: 'mwseo_' + key, label: label, value: current,
-				help: help, onChange: function ( next ) { core.edit( key, next ); }
-			} );
-		}
-		var related = value( 'related' );
+		var related = core.value( meta, 'related' );
 		function relatedField( index ) {
 			return el( wp.components.TextControl, {
 				id: 'mwseo_related_' + index, label: index ? t.relatedTwo : t.relatedOne,
@@ -203,25 +266,87 @@
 			} );
 		}
 		return el( Fragment, null,
-			el( 'h4', { className: 'mwseo-cmp__group' }, t.keyphrases ),
-			text( 'focus', t.keyphrase, t.matching ),
-			el( Trends, { phrase: value( 'focus' ) || '' } ),
+			textField( meta, 'focus', t.keyphrase, t.matching ),
+			el( Trends, { phrase: core.value( meta, 'focus' ) || '' } ),
 			relatedField( 0 ), relatedField( 1 ),
-			el( 'h4', { className: 'mwseo-cmp__group' }, t.searchResult ),
+			el( 'h4', { className: 'mwseo-cmp__group' }, t.gsc ),
+			el( GSC, { related: related, focus: core.value( meta, 'focus' ) || '' } )
+		);
+	}
+
+	/** What the search result will roughly show, as the plugin prints it when no other SEO plugin does. */
+	function usePreview( meta ) {
+		var post = useSelect( function ( select ) {
+			var ed = select( 'core/editor' );
+			return {
+				title: ed.getEditedPostAttribute( 'title' ) || '',
+				excerpt: ed.getEditedPostAttribute( 'excerpt' ) || '',
+				password: ed.getEditedPostAttribute( 'password' ) || '',
+				link: ed.getPermalink ? ed.getPermalink() || '' : '',
+				content: ed.getEditedPostContent()
+			};
+		}, [] );
+		// The fallback description comes from the text; it is worked out after a pause in typing, not per key.
+		var fallbackPair = useState( function () { return firstWords( post.content ); } );
+		var fallback = fallbackPair[ 0 ], setFallback = fallbackPair[ 1 ];
+		useEffect( function () {
+			var timer = setTimeout( function () { setFallback( firstWords( post.content ) ); }, core.PAUSE );
+			return function () { clearTimeout( timer ); };
+		}, [ post.content ] );
+		var cfg = core.cfg;
+		if ( cfg.ownsTitle ) {
+			return { title: ( cfg.effectiveTitle || {} ).title || '', desc: ( cfg.effectiveTitle || {} ).desc || '', link: post.link };
+		}
+		var name  = post.title || t.noTitle;
+		var title = core.value( meta, 'title' ) || '';
+		title = cfg.frontTitle ? ( title ? fillVars( title, name ) : cfg.frontTitle ) : fillVars( title || cfg.titleTemplate || '%%title%%', name );
+		var desc = core.value( meta, 'desc' ) || '';
+		if ( ! desc ) {
+			desc = post.password ? '' : ( post.excerpt ? core.plainText( post.excerpt ) : fallback );
+		}
+		return { title: title, desc: desc, link: post.link };
+	}
+	function fillVars( template, title ) {
+		var vars = { '%%title%%': title, '%%sitename%%': core.cfg.siteName || '', '%%tagline%%': core.cfg.tagline || '', '%%sep%%': core.cfg.separator || '-' };
+		return core.plainText( String( template ).replace( /%%(title|sitename|tagline|sep)%%/g, function ( m ) { return vars[ m ]; } ) );
+	}
+	function firstWords( html ) {
+		var words = core.plainText( String( html || '' ).replace( /<br\s*\/?>|<\/(p|h[1-6]|li|div|blockquote|figcaption|td|th|dt|dd|pre)>/gi, '$& ' ) ).split( ' ' ).filter( Boolean );
+		return words.length > 28 ? words.slice( 0, 28 ).join( ' ' ) + '…' : words.join( ' ' );
+	}
+
+	function SnippetTab( props ) {
+		var meta = useMeta();
+		var preview = usePreview( meta || {} );
+		if ( ! meta ) { return el( 'p', null, t.loading ); }
+		return el( Fragment, null,
+			el( 'div', { className: 'mwseo-cmp__snippet', 'aria-label': t.snippetLabel, role: 'group' },
+				el( 'span', { className: 'mwseo-cmp__snippet-url' }, preview.link ),
+				el( 'span', { className: 'mwseo-cmp__snippet-title' }, preview.title ),
+				el( 'span', { className: 'mwseo-cmp__snippet-desc' }, preview.desc || t.noDescription )
+			),
+			el( 'p', { className: 'mwseo-cmp__snippet-count' },
+				t.titleLength.replace( '%d', String( preview.title.length ) ) + ' · ' + t.descLength.replace( '%d', String( preview.desc.length ) ) ),
 			core.cfg.ownsTitle ? el( 'p', null, t.ownedElsewhere ) : el( Fragment, null,
-				text( 'title', t.seoTitle, ( value( 'title' ) || '' ).length + ' ' + t.chars + ' (50–60)' ),
-				text( 'desc', t.metaDesc, ( value( 'desc' ) || '' ).length + ' ' + t.chars + ' (120–155)', true )
+				textField( meta, 'title', t.seoTitle, t.titleHelp ),
+				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.title } ),
+				textField( meta, 'desc', t.metaDesc, t.descHelp, true ),
+				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.desc } )
 			),
 			el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
-			el( 'fieldset', { className: 'mwseo-cmp__visibility' }, el( 'legend', null, t.visibility ),
-				[ 'noindex', 'nofollow', 'cornerstone' ].map( function ( key ) {
-					return el( wp.components.CheckboxControl, { key: key, id: 'mwseo_' + key, label: t[ key ],
-						help: 'cornerstone' === key ? t.cornerstoneHelp : undefined,
-						checked: !! value( key ), onChange: function ( next ) { core.edit( key, next ); } } );
-				} )
-			),
-			el( 'h4', { className: 'mwseo-cmp__group' }, t.gsc ),
-			el( GSC, { related: related, focus: value( 'focus' ) || '' } )
+			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+		);
+	}
+
+	function AdvancedTab() {
+		var meta = useMeta();
+		if ( ! meta ) { return el( 'p', null, t.loading ); }
+		return el( Fragment, null,
+			[ 'noindex', 'nofollow', 'cornerstone' ].map( function ( key ) {
+				return el( wp.components.CheckboxControl, { key: key, id: 'mwseo_' + key, label: t[ key ],
+					help: 'cornerstone' === key ? t.cornerstoneHelp : undefined,
+					checked: !! core.value( meta, key ), onChange: function ( next ) { core.edit( key, next ); } } );
+			} )
 		);
 	}
 
@@ -245,15 +370,18 @@
 		return result ? el( 'p', { className: 'mwseo-trends' }, t.trends + ': ' + t.average + ' ' + result.average + '/100' ) : null;
 	}
 
+	// Search Console rows for this post, kept while the editor is open so switching tabs does not ask again.
+	var gscRows = null;
 	function GSC( props ) {
-		var pair = useState( null ), rows = pair[ 0 ], setRows = pair[ 1 ];
+		var pair = useState( gscRows ), rows = pair[ 0 ], setRows = pair[ 1 ];
 		var errorPair = useState( '' ), error = errorPair[ 0 ], setError = errorPair[ 1 ];
 		var showPair = useState( false ), show = showPair[ 0 ], setShow = showPair[ 1 ];
 		useEffect( function () {
-			if ( ! core.cfg.hasGsc ) { return; }
+			if ( ! core.cfg.hasGsc || gscRows ) { return; }
 			var active = true;
 			wp.apiFetch( { path: '/mwseo/v1/gsc/' + core.cfg.postId } ).then( function ( result ) {
-				if ( active ) { setRows( result.rows || [] ); }
+				gscRows = result.rows || [];
+				if ( active ) { setRows( gscRows ); }
 			} ).catch( function ( err ) { if ( active ) { setError( err.message || t.error ); } } );
 			return function () { active = false; };
 		}, [] );
@@ -284,14 +412,14 @@
 		var _res    = useState( core.latest() );
 		var res     = _res[ 0 ];
 		var setRes  = _res[ 1 ];
-		var _open   = useState( true );
-		var open    = _open[ 0 ];
-		var setOpen = _open[ 1 ];
 		var _msg    = useState( '' );
 		var msg     = _msg[ 0 ];
 		var setMsg  = _msg[ 1 ];
 		var listRef = useRef( null );
-		var fieldsPair = useState( true ), fieldsOpen = fieldsPair[ 0 ], setFieldsOpen = fieldsPair[ 1 ];
+		// The tab only changes when the writer chooses one (a tab, or a "Go to" link); never by itself.
+		var tabPair = useState( savedTab ), tab = tabPair[ 0 ], setTab = tabPair[ 1 ];
+		// Bumped when a link (not the tab list) switches tabs, so the tab list remounts on that tab.
+		var jumpPair = useState( 0 ), jumps = jumpPair[ 0 ], setJumps = jumpPair[ 1 ];
 
 		useEffect( function () {
 			setRes( core.latest() );
@@ -299,15 +427,26 @@
 		}, [] );
 
 		var signature = useSelect( headingSignature, [] );
+		var hidden    = useSelect( distractionFree, [] );
 		var headings  = JSON.parse( signature );
 
 		function say( key ) {
 			setMsg( key ? ( t[ key ] || '' ) : '' );
 		}
 
+		function choose( name ) {
+			setTab( name );
+			saveTab( name );
+		}
+		function jumpTo( name, then ) {
+			choose( name );
+			setJumps( function ( n ) { return n + 1; } );
+			// Two frames: one for the tab list to remount, one for the panel to render.
+			window.requestAnimationFrame( function () { window.requestAnimationFrame( then ); } );
+		}
+
 		function field( id ) {
-			setFieldsOpen( true );
-			window.requestAnimationFrame( function () { say( core.focusField( id ) ); } );
+			jumpTo( FIELD_TAB[ id ] || 'focus', function () { say( core.focusField( id ) ); } );
 		}
 
 		function intro() {
@@ -322,13 +461,12 @@
 
 		function showHeadings() {
 			say( '' );
-			setOpen( true );
-			setTimeout( function () {
+			jumpTo( 'headings', function () {
 				var first = listRef.current && listRef.current.querySelector( 'button' );
 				if ( first ) {
 					first.focus();
 				}
-			}, 0 );
+			} );
 		}
 
 		function act( action ) {
@@ -343,10 +481,16 @@
 			}
 		}
 
+		if ( hidden ) {
+			return null;
+		}
+
 		// Group H3 under the H2 before it. An H3 with no H2 before it stays top level.
 		var tree = [];
+		var count = { 2: 0, 3: 0 };
 		headings.forEach( function ( h ) {
 			var node = { id: h[ 0 ], level: h[ 1 ], text: h[ 2 ], children: [] };
+			count[ node.level === 3 ? 3 : 2 ]++;
 			if ( node.level === 3 && tree.length ) {
 				tree[ tree.length - 1 ].children.push( node );
 			} else {
@@ -372,49 +516,72 @@
 			);
 		}
 
-		var checks = ( res && res.checks ? res.checks : [] ).filter( function ( c ) {
-			return c.message;
+		// The Checks tab holds the checks about the text itself; field checks sit under their field.
+		var textChecks = ( res && res.checks ? res.checks : [] ).filter( function ( c ) {
+			return c.message && FIELD_CHECK_IDS.indexOf( c.id ) < 0;
 		} );
-		var review = checks.filter( function ( c ) { return c.status === 'bad' || c.status === 'ok'; } ).length;
+
+		function panel( name ) {
+			if ( 'focus' === name ) {
+				return el( FocusTab );
+			}
+			if ( 'headings' === name ) {
+				return el( 'div', { ref: listRef },
+					tree.length
+						? el( 'ul', { className: 'mwseo-cmp__headings' }, tree.map( headingItem ) )
+						: el( 'p', { className: 'mwseo-cmp__empty' }, t.noHeadings )
+				);
+			}
+			if ( 'checks' === name ) {
+				return el( Fragment, null,
+					el( 'p', { className: 'mwseo-cmp__note' }, t.scoreNote ),
+					el( 'ul', { className: 'mwseo-cmp__checks' }, textChecks.map( function ( c ) { return checkItem( c, act ); } ) ),
+					( res && res.notices || [] ).length
+						? el( 'ul', { className: 'mwseo-cmp__notices' }, res.notices.map( function ( notice, index ) { return el( 'li', { key: index }, notice ); } ) )
+						: null
+				);
+			}
+			if ( 'snippet' === name ) {
+				return el( SnippetTab, { res: res, say: say } );
+			}
+			return el( AdvancedTab );
+		}
+
+		var sections = Object.keys( res && res.sections || {} ).map( function ( key ) {
+			var section = res.sections[ key ];
+			return section.label + ' ' + ( section.na ? t.na : section.points + '/' + section.max );
+		} ).join( ' · ' );
 
 		return el(
 			'div',
 			{ className: 'mwseo-cmp' },
-			el( Ring, { res: res } ),
-			el( 'p', { className: 'mwseo-cmp__note' }, t.scoreNote ),
-			el( 'p', { className: 'mwseo-cmp__sections' }, Object.keys( res && res.sections || {} ).map( function ( key ) { var section = res.sections[ key ]; return section.label + ' ' + ( section.na ? t.na : section.points + '/' + section.max ); } ).join( ' · ' ) ),
-			el( PanelBody, { title: t.fieldsTitle, opened: fieldsOpen, onToggle: function () { setFieldsOpen( ! fieldsOpen ); } }, el( SEOFields, { say: say } ) ),
-			el(
-				PanelBody,
-				{ title: t.headings, opened: open, onToggle: function () {
-					setOpen( ! open );
-				} },
-				el( 'div', { ref: listRef },
-					tree.length
-						? el( 'ul', { className: 'mwseo-cmp__headings' }, tree.map( headingItem ) )
-						: el( 'p', { className: 'mwseo-cmp__empty' }, t.noHeadings )
+			el( 'div', { className: 'mwseo-cmp__overview' },
+				el( Ring, { res: res } ),
+				sections ? el( 'p', { className: 'mwseo-cmp__sections' }, sections ) : null,
+				el( 'p', { className: 'mwseo-cmp__summary' },
+					t.headingCount.replace( '%1$d', String( count[ 2 ] ) ).replace( '%2$d', String( count[ 3 ] ) ) + ' · ',
+					el( Button, { variant: 'link', className: 'mwseo-cmp__to-checks', onClick: function () { jumpTo( 'checks', function () {} ); } }, t.viewChecks )
 				)
 			),
-			el(
-				PanelBody,
-				{ title: review ? t.checks + ' (' + review + ')' : t.checks, initialOpen: false },
-				el( 'ul', { className: 'mwseo-cmp__checks' }, checks.map( function ( c ) {
-					var action = core.CHECK_ACTIONS[ c.id ];
-					if ( action && action.skipWhenOwned && core.cfg.ownsTitle ) {
-						action = null;
+			el( wp.components.TabPanel, {
+				key: 'tabs-' + jumps,
+				className: 'mwseo-cmp__tabs',
+				initialTabName: tab,
+				onSelect: function ( name ) {
+					if ( name !== tab ) {
+						choose( name );
 					}
-					return el(
-						'li',
-						{ key: c.id, className: 'mwseo-' + c.status },
-						el( 'span', { className: 'mwseo-pts' }, c.na ? t.na : c.points + '/' + c.max ),
-						' ' + c.message + ' ',
-						action ? el( Button, { variant: 'link', className: 'mwseo-cmp__go', onClick: function () {
-							act( action );
-						} }, t.jump + ' ' + ( t[ action.label ] || '' ) ) : null
-					);
-				} ) )
-			),
-			el( 'ul', { className: 'mwseo-cmp__notices' }, ( res && res.notices || [] ).map( function ( notice, index ) { return el( 'li', { key: index }, notice ); } ) ),
+				},
+				tabs: [
+					{ name: 'focus', title: t.tabFocus },
+					{ name: 'headings', title: t.tabHeadings },
+					{ name: 'checks', title: t.tabChecks },
+					{ name: 'snippet', title: t.tabSnippet },
+					{ name: 'advanced', title: t.tabAdvanced }
+				]
+			}, function ( selected ) {
+				return el( 'div', { className: 'mwseo-cmp__panel' }, panel( selected.name ) );
+			} ),
 			el( 'p', { className: 'mwseo-cmp__status', role: 'status' }, msg )
 		);
 	}

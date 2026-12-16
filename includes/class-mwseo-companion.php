@@ -48,10 +48,8 @@ class MWSEO_Companion {
 			'nofollow'       => __( 'nofollow: do not follow links on this page', 'manny-wenas-seo' ),
 			'cornerstone'    => __( 'Hive content', 'manny-wenas-seo' ),
 			'cornerstoneHelp' => __( 'Your central articles, also known as cornerstone content. They come first in llms.txt; indexing and links do not change.', 'manny-wenas-seo' ),
-			'visibility'     => __( 'Search engine visibility', 'manny-wenas-seo' ),
 			'noData'         => __( 'No Search Console data for this URL yet.', 'manny-wenas-seo' ),
 			'notConnected'   => __( 'Search Console is not connected. Go to Manny Wenas SEO → Search Console to connect.', 'manny-wenas-seo' ),
-			'chars'          => __( 'characters', 'manny-wenas-seo' ),
 			'use'            => __( 'Use', 'manny-wenas-seo' ),
 			'error'          => __( 'Something went wrong.', 'manny-wenas-seo' ),
 			'suggest'        => __( 'Suggest from Search Console', 'manny-wenas-seo' ),
@@ -62,7 +60,6 @@ class MWSEO_Companion {
 			'clicks'         => __( 'Clicks', 'manny-wenas-seo' ),
 			'impressions'    => __( 'Impressions', 'manny-wenas-seo' ),
 			'position'       => __( 'Position', 'manny-wenas-seo' ),
-			'fieldsTitle'    => __( 'SEO fields', 'manny-wenas-seo' ),
 			'loading'        => __( 'Loading SEO fields…', 'manny-wenas-seo' ),
 			'title'          => __( 'Manny Wenas SEO', 'manny-wenas-seo' ),
 			'analysing'      => __( 'Analysing…', 'manny-wenas-seo' ),
@@ -70,7 +67,6 @@ class MWSEO_Companion {
 			'headings'       => __( 'Headings', 'manny-wenas-seo' ),
 			'noHeadings'     => __( 'No H2 or H3 headings yet.', 'manny-wenas-seo' ),
 			'jump'           => __( 'Go to:', 'manny-wenas-seo' ),
-			'checks'         => __( 'Analysis', 'manny-wenas-seo' ),
 			'keyphrase'      => __( 'Focus keyphrase', 'manny-wenas-seo' ),
 			'seoTitle'       => __( 'SEO title', 'manny-wenas-seo' ),
 			'metaDesc'       => __( 'Meta description', 'manny-wenas-seo' ),
@@ -79,15 +75,13 @@ class MWSEO_Companion {
 			'intro'          => __( 'Opening paragraph', 'manny-wenas-seo' ),
 			'showHeadings'   => __( 'Headings', 'manny-wenas-seo' ),
 			'fieldMissing'   => __( 'That field is not available on this screen.', 'manny-wenas-seo' ),
-			'fieldHidden'    => __( 'Open the SEO fields panel to use this field.', 'manny-wenas-seo' ),
+			'fieldHidden'    => __( 'That field could not be reached. Open its tab and try again.', 'manny-wenas-seo' ),
 			'slugHint'       => __( 'URL control focused. Press Enter to edit the slug in WordPress.', 'manny-wenas-seo' ),
 			'slugOpened'     => __( 'Opened the WordPress post settings. The URL control is under Summary.', 'manny-wenas-seo' ),
 			'slugMissing'    => __( 'WordPress shows an editable permalink only once the post has a title and the site uses pretty permalinks.', 'manny-wenas-seo' ),
 			'noIntro'        => __( 'There is no paragraph to go to yet.', 'manny-wenas-seo' ),
 			'checksScore'    => __( 'Automated checks score', 'manny-wenas-seo' ),
 			'scoreNote'      => __( 'The number summarises the automated checks below. It does not judge the quality of your writing.', 'manny-wenas-seo' ),
-			'keyphrases'     => __( 'Keyphrases', 'manny-wenas-seo' ),
-			'searchResult'   => __( 'Search result', 'manny-wenas-seo' ),
 			'editSlug'       => __( 'Edit the URL slug in WordPress', 'manny-wenas-seo' ),
 			/* translators: %s: heading text */
 			'goToHeading'    => __( 'Go to heading: %s', 'manny-wenas-seo' ),
@@ -96,6 +90,23 @@ class MWSEO_Companion {
 			'level3'         => __( 'H3', 'manny-wenas-seo' ),
 			'openSidebar'    => __( 'Open the Manny Wenas SEO companion', 'manny-wenas-seo' ),
 			'ownedElsewhere' => __( 'Title and description are managed by another SEO plugin.', 'manny-wenas-seo' ),
+			'tabFocus'       => __( 'Focus', 'manny-wenas-seo' ),
+			'tabHeadings'    => __( 'Headings', 'manny-wenas-seo' ),
+			'tabChecks'      => __( 'Checks', 'manny-wenas-seo' ),
+			'tabSnippet'     => __( 'Snippet', 'manny-wenas-seo' ),
+			'tabAdvanced'    => __( 'Advanced', 'manny-wenas-seo' ),
+			/* translators: 1: number of H2 headings, 2: number of H3 headings */
+			'headingCount'   => __( '%1$d H2 · %2$d H3', 'manny-wenas-seo' ),
+			'viewChecks'     => __( 'Checks', 'manny-wenas-seo' ),
+			'snippetLabel'   => __( 'Search result preview', 'manny-wenas-seo' ),
+			'noTitle'        => __( '(no title)', 'manny-wenas-seo' ),
+			'noDescription'  => __( 'No description: search engines choose text from the page.', 'manny-wenas-seo' ),
+			/* translators: %d: number of characters */
+			'titleLength'    => __( 'Title: %d characters', 'manny-wenas-seo' ),
+			/* translators: %d: number of characters */
+			'descLength'     => __( 'Description: %d characters', 'manny-wenas-seo' ),
+			'titleHelp'      => __( 'Often shown in full up to about 60 characters.', 'manny-wenas-seo' ),
+			'descHelp'       => __( 'Often shown in full up to about 155 characters.', 'manny-wenas-seo' ),
 		);
 	}
 
@@ -115,6 +126,12 @@ class MWSEO_Companion {
 				'action' => MWSEO_Trends::ACTION,
 				'nonce'  => wp_create_nonce( MWSEO_Trends::ACTION ),
 			) : null,
+			// For the snippet preview: the same pieces MWSEO_Head uses to build the title.
+			'titleTemplate'  => (string) MWSEO_Options::get( 'title_template' ),
+			'separator'      => (string) MWSEO_Options::get( 'title_separator' ),
+			'siteName'       => get_bloginfo( 'name' ),
+			'tagline'        => get_bloginfo( 'description' ),
+			'frontTitle'     => MWSEO_Head::is_static_front_page( get_the_ID() ) ? MWSEO_Head::home_title() : '',
 			'effectiveTitle' => array(
 				'title' => MWSEO_Meta::get( get_the_ID(), 'title' ),
 				'desc'  => MWSEO_Meta::get( get_the_ID(), 'desc' ),
@@ -136,7 +153,7 @@ class MWSEO_Companion {
 		wp_enqueue_script(
 			'mwseo-companion-block',
 			MWSEO_URL . 'assets/js/companion-block.js',
-			array( 'mwseo-companion-core', 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-primitives' ),
+			array( 'mwseo-companion-core', 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-primitives', 'wp-preferences' ),
 			MWSEO_VERSION,
 			true
 		);

@@ -272,7 +272,7 @@ class MWSEO_Head {
 	 * @param int $id Post ID.
 	 * @return bool
 	 */
-	private static function is_static_front_page( $id ) {
+	public static function is_static_front_page( $id ) {
 		return 'page' === get_option( 'show_on_front' ) && $id && (int) get_option( 'page_on_front' ) === (int) $id;
 	}
 
@@ -281,7 +281,7 @@ class MWSEO_Head {
 	 *
 	 * @return string
 	 */
-	private static function home_title() {
+	public static function home_title() {
 		$tagline = trim( wp_strip_all_tags( (string) get_bloginfo( 'description' ) ) );
 		return self::replace_vars( '' === $tagline ? '%%sitename%%' : '%%sitename%% %%sep%% %%tagline%%', '' );
 	}

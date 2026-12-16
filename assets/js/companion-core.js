@@ -6,6 +6,8 @@
 	core.cfg = cfg;
 	core.i18n = cfg.i18n;
 	var listeners = [], latest = null, timer, generation = 0, last = null;
+	// Analysis runs after a pause in typing (about two seconds), so nothing in the sidebar changes per key.
+	core.PAUSE = 2000;
 	core.CHECK_ACTIONS = {
 		body_keyphrase: { type: 'field', id: 'mwseo_focus', label: 'keyphrase' },
 		intro_keyphrase: { type: 'intro', label: 'intro' },
@@ -76,7 +78,7 @@
 			} ).catch( function () {
 				if ( ticket === generation ) { publish( null, cfg.i18n.error ); }
 			} );
-		}, 700 );
+		}, core.PAUSE );
 	}
 	/** Traffic-light state, mirroring the scorer's own `state` field when present. */
 	core.ringState = function ( res ) {

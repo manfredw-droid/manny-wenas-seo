@@ -272,7 +272,7 @@ if ( $att ) {
 // ---------------------------------------------------------------------------------------------
 // Editor strings: the honest score label and no leftover navigation strings.
 $strings = private_call( 'MWSEO_Companion', 'strings' );
-foreach ( array( 'checksScore', 'scoreNote', 'keyphrases', 'searchResult', 'editSlug' ) as $key ) {
+foreach ( array( 'checksScore', 'scoreNote', 'tabFocus', 'tabHeadings', 'tabChecks', 'tabSnippet', 'tabAdvanced', 'editSlug' ) as $key ) {
 	check_ui( ! empty( $strings[ $key ] ), "editor string $key exists" );
 }
 check_ui( ! isset( $strings['fields'] ) && ! isset( $strings['score'] ), 'the replaced editor strings are gone' );
