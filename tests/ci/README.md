@@ -4,7 +4,7 @@
 
 - **Standalone tests** on PHP 8.2 and 8.5: syntax check, the PHP tests that need no WordPress, and the `.cjs` tests.
 - **WordPress tests** on the latest WordPress with PHP 8.2 and 8.5, via `tests/ci/run-wordpress.sh`.
-- **Plugin Check** (strict: warnings fail too) on the plugin as shipped (`.distignore`). The zip is kept as a build artifact for 14 days.
+- **Plugin Check** on the plugin as shipped (`.distignore`): the WordPress.org categories (general, plugin_repo, security) in strict mode, so warnings fail too. The performance category (largely WordPress VIP rules) runs as advice and never blocks. The zip is kept as a build artifact for 14 days.
 
 Every Monday, and on demand (Actions → CI → Run workflow), the WordPress tests also run on WordPress 6.4 (oldest supported), 6.9, PHP 8.3/8.4 and the WordPress nightly. A nightly failure is reported but does not fail the run.
 

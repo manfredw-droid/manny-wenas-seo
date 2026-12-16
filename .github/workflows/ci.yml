@@ -113,11 +113,26 @@ jobs:
           mkdir -p dist/manny-wenas-seo
           rsync -a --exclude-from=.distignore --exclude=dist ./ dist/manny-wenas-seo/
           (cd dist && zip -qr manny-wenas-seo.zip manny-wenas-seo)
-      - uses: wordpress/plugin-check-action@v1
+      # Blocking: the categories WordPress.org reviews. Warnings fail too.
+      - name: Plugin Check (WordPress.org categories)
+        uses: wordpress/plugin-check-action@v1
         with:
           build-dir: dist/manny-wenas-seo
           strict: true
+          categories: |
+            general
+            plugin_repo
+            security
+      # Advisory: performance rules (largely WordPress VIP). Shown, but never blocks a PR.
+      - name: Plugin Check (performance, advisory)
+        if: always()
+        continue-on-error: true
+        uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: dist/manny-wenas-seo
+          categories: performance
       - name: Keep the zip for testing
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: manny-wenas-seo-${{ github.sha }}
