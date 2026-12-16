@@ -1,0 +1,125 @@
+name: CI
+
+# Pull requests and main get a small matrix (lowest and newest PHP on the latest
+# WordPress). Once a week, and on demand, the full matrix runs, including the
+# oldest supported WordPress and the WordPress nightly.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      full:
+        description: 'Run the full matrix'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  standalone:
+    name: Standalone tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax
+        run: |
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: PHP tests without WordPress
+        run: |
+          for f in uninstall-preservation rest-score-snapshot schema-word-count related-without-focus slug-unavailable; do
+            echo "::group::$f"; php "tests/$f.php"; echo "::endgroup::"
+          done
+      - name: JavaScript tests without WordPress
+        run: |
+          for f in tests/*.cjs; do echo "::group::$f"; node "$f"; echo "::endgroup::"; done
+
+  wordpress:
+    name: WordPress ${{ matrix.wp }} / PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.wp == 'nightly' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && '[{"wp":"6.4","php":"8.2"},{"wp":"6.9","php":"8.3"},{"wp":"latest","php":"8.2"},{"wp":"latest","php":"8.4"},{"wp":"latest","php":"8.5"},{"wp":"nightly","php":"8.4"}]' || '[{"wp":"latest","php":"8.2"},{"wp":"latest","php":"8.5"}]') }}
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: wordpress_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      MWSEO_DB_HOST: 127.0.0.1:3306
+      MWSEO_DB_NAME: wordpress_test
+      MWSEO_DB_USER: root
+      MWSEO_DB_PASSWORD: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: manny-wenas-seo
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, curl, gd, intl, mbstring, zip
+          coverage: none
+      - name: Download WordPress ${{ matrix.wp }}
+        env:
+          WP_VERSION: ${{ matrix.wp }}
+        run: |
+          case "$WP_VERSION" in
+            latest)  url=https://wordpress.org/latest.zip ;;
+            nightly) url=https://wordpress.org/nightly-builds/wordpress-latest.zip ;;
+            *)       url="https://wordpress.org/wordpress-${WP_VERSION}.zip" ;;
+          esac
+          curl -sSfL -o wp.zip "$url"
+          unzip -q wp.zip -d "$RUNNER_TEMP"
+          ln -s "$GITHUB_WORKSPACE/manny-wenas-seo" "$RUNNER_TEMP/wordpress/wp-content/plugins/manny-wenas-seo"
+      - name: Integration tests
+        working-directory: manny-wenas-seo
+        run: tests/ci/run-wordpress.sh "$RUNNER_TEMP/wordpress"
+      - name: Debug log
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/wordpress/debug-ci.log" || true
+
+  plugin-check:
+    name: Plugin Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the plugin as shipped
+        run: |
+          mkdir -p dist/manny-wenas-seo
+          rsync -a --exclude-from=.distignore --exclude=dist ./ dist/manny-wenas-seo/
+          (cd dist && zip -qr manny-wenas-seo.zip manny-wenas-seo)
+      - uses: wordpress/plugin-check-action@v1
+        with:
+          build-dir: dist/manny-wenas-seo
+          strict: true
+      - name: Keep the zip for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: manny-wenas-seo-${{ github.sha }}
+          path: dist/manny-wenas-seo.zip
+          retention-days: 14
