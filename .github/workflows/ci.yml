@@ -104,6 +104,77 @@ jobs:
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/wordpress/debug-ci.log" || true
 
+  editor:
+    name: Editor in Chrome, WordPress ${{ matrix.wp }}
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.wp == 'nightly' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        wp: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && '["6.4","latest","nightly"]' || '["latest"]') }}
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: wordpress_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      MWSEO_DB_HOST: 127.0.0.1:3306
+      MWSEO_DB_NAME: wordpress_test
+      MWSEO_DB_USER: root
+      MWSEO_DB_PASSWORD: ''
+      MWSEO_PREFIX: editor_
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: manny-wenas-seo
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mysqli, curl, gd, intl, mbstring, zip
+          coverage: none
+      - name: Download WordPress ${{ matrix.wp }}
+        env:
+          WP_VERSION: ${{ matrix.wp }}
+        run: |
+          case "$WP_VERSION" in
+            latest)  url=https://wordpress.org/latest.zip ;;
+            nightly) url=https://wordpress.org/nightly-builds/wordpress-latest.zip ;;
+            *)       url="https://wordpress.org/wordpress-${WP_VERSION}.zip" ;;
+          esac
+          curl -sSfL -o wp.zip "$url"
+          unzip -q wp.zip -d "$RUNNER_TEMP"
+          ln -s "$GITHUB_WORKSPACE/manny-wenas-seo" "$RUNNER_TEMP/wordpress/wp-content/plugins/manny-wenas-seo"
+          cp manny-wenas-seo/tests/ci/wp-config.php "$RUNNER_TEMP/wordpress/wp-config.php"
+      - name: Admin password for the throwaway site
+        run: |
+          # Random per run, masked in the log, used only by the browser test below.
+          pw=$(openssl rand -hex 16)
+          echo "::add-mask::$pw"
+          echo "MWSEO_CI_ADMIN_PASSWORD=$pw" >> "$GITHUB_ENV"
+      - name: Editor test
+        working-directory: manny-wenas-seo
+        run: |
+          php tests/ci/install.php "$RUNNER_TEMP/wordpress"
+          post=$(php tests/ci/editor-fixture.php "$RUNNER_TEMP/wordpress")
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:8080 -t "$RUNNER_TEMP/wordpress" tests/ci/router.php > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.2; done
+          pip install --quiet playwright
+          mkdir -p "$RUNNER_TEMP/shots"
+          python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 $post "$RUNNER_TEMP/shots"
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: editor-shots-wp-${{ matrix.wp }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 14
+          if-no-files-found: ignore
+
   plugin-check:
     name: Plugin Check
     runs-on: ubuntu-latest

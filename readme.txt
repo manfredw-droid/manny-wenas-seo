@@ -18,7 +18,7 @@ I built Manny Wenas SEO after watching an SEO score improve when I repeated a ke
 
 Manny Wenas SEO helps you check how clearly a post describes its subject without setting a keyword-density target. Its score summarizes automated checks. It cannot judge your writing or promise search traffic.
 
-In the WordPress block editor, you can:
+In the WordPress block editor, Manny Wenas SEO's sidebar shows the score and your H2 and H3 headings at the top, with the tabs Focus, Headings, Checks, Snippet and Advanced below. You can:
 
 * Add one focus keyphrase and up to two related keyphrases.
 * Review checks for the SEO title, meta description, opening text, headings and URL slug.
@@ -60,6 +60,10 @@ A post marked as cornerstone content in Yoast SEO or as pillar content in Rank M
 = Does it work in the Classic Editor? =
 
 The SEO controls require the WordPress block editor and a post type with custom-fields support. Previously saved SEO information can still be used on the frontend.
+
+= Does the sidebar store anything? =
+
+Only which tab you used last, as your own editor preference in WordPress. It is not part of the post. WordPress keeps it with your user account, so deleting the plugin does not remove it.
 
 = Are SEO changes saved automatically? =
 

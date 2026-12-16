@@ -6,6 +6,8 @@
 	core.cfg = cfg;
 	core.i18n = cfg.i18n;
 	var listeners = [], latest = null, timer, generation = 0, last = null;
+	// Analysis runs after a pause in typing (about two seconds), so nothing in the sidebar changes per key.
+	core.PAUSE = 2000;
 	core.CHECK_ACTIONS = {
 		body_keyphrase: { type: 'field', id: 'mwseo_focus', label: 'keyphrase' },
 		intro_keyphrase: { type: 'intro', label: 'intro' },
@@ -61,6 +63,23 @@
 			result[ key ] = cfg.ownsTitle && ( key === 'title' || key === 'desc' )
 				? ( cfg.effectiveTitle || {} )[ key ] || '' : core.value( meta, key );
 		} );
+		// For the snippet preview, which the server builds with the code that prints the real tags. A SEO
+		// field goes along only when the writer changed it, so an untouched field is read as stored.
+		if ( ! cfg.ownsTitle ) {
+			var saved = ed.getCurrentPost().meta || {};
+			result.preview = {
+				post_title: ed.getEditedPostAttribute( 'title' ) || '',
+				post_excerpt: ed.getEditedPostAttribute( 'excerpt' ) || '',
+				// Only whether there is a password: the password itself never leaves the editor.
+				protected: !! ed.getEditedPostAttribute( 'password' ),
+				meta: {}
+			};
+			[ 'title', 'desc' ].forEach( function ( key ) {
+				if ( meta[ '_mwseo_' + key ] !== saved[ '_mwseo_' + key ] ) {
+					result.preview.meta[ key ] = core.value( meta, key );
+				}
+			} );
+		}
 		return result;
 	}
 	function observe() {
@@ -76,7 +95,7 @@
 			} ).catch( function () {
 				if ( ticket === generation ) { publish( null, cfg.i18n.error ); }
 			} );
-		}, 700 );
+		}, core.PAUSE );
 	}
 	/** Traffic-light state, mirroring the scorer's own `state` field when present. */
 	core.ringState = function ( res ) {

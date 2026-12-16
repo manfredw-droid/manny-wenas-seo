@@ -141,7 +141,7 @@ class MWSEO_Rest {
 	 */
 	public static function rest_analyze( WP_REST_Request $req ) {
 		$related = array_map( 'sanitize_text_field', (array) $req->get_param( 'related' ) );
-		return MWSEO_Analyzer::analyze(
+		$result  = MWSEO_Analyzer::analyze(
 			array(
 				'title'   => sanitize_text_field( (string) $req->get_param( 'title' ) ),
 				'desc'    => sanitize_textarea_field( (string) $req->get_param( 'desc' ) ),
@@ -151,6 +151,33 @@ class MWSEO_Rest {
 				'content' => wp_kses_post( (string) $req->get_param( 'content' ) ),
 			)
 		);
+		// The editor's snippet preview: computed by the same code that prints the tags, from the unsaved
+		// values, in the same request as the score (so it changes after the same pause in typing).
+		$preview = $req->get_param( 'preview' );
+		$post_id = (int) $req->get_param( 'post_id' );
+		if ( is_array( $result ) && is_array( $preview ) && $post_id && ! MWSEO_Compat::owns_title_fields() ) {
+			$edits = array(
+				'post_content' => wp_kses_post( (string) $req->get_param( 'content' ) ),
+				'post_name'    => sanitize_title( (string) $req->get_param( 'slug' ) ),
+				'meta'         => array(),
+			);
+			foreach ( array( 'post_title', 'post_excerpt' ) as $field ) {
+				if ( isset( $preview[ $field ] ) && is_string( $preview[ $field ] ) ) {
+					$edits[ $field ] = wp_kses_post( $preview[ $field ] );
+				}
+			}
+			// The editor only says whether the post has a password; the frontend only needs to know that.
+			if ( isset( $preview['protected'] ) ) {
+				$edits['post_password'] = rest_sanitize_boolean( $preview['protected'] ) ? 'protected' : '';
+			}
+			foreach ( array( 'title' => 'sanitize_text_field', 'desc' => 'sanitize_textarea_field' ) as $key => $clean ) {
+				if ( isset( $preview['meta'][ $key ] ) && is_string( $preview['meta'][ $key ] ) ) {
+					$edits['meta'][ $key ] = $clean( $preview['meta'][ $key ] );
+				}
+			}
+			$result['preview'] = MWSEO_Head::preview( $post_id, $edits );
+		}
+		return $result;
 	}
 
 	/**

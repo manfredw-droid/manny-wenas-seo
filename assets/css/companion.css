@@ -12,11 +12,11 @@
 .mwseo-cmp .mwseo-cmp__group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 
 .mwseo-cmp__head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
-.mwseo-cmp .mwseo-cmp__ring { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; border-radius: 50%; font-size: 15px; font-weight: 700; color: #fff; background: #8c8f94; }
-.mwseo-cmp .mwseo-cmp__ring[data-state="good"] { background: #007a1f; }
-.mwseo-cmp .mwseo-cmp__ring[data-state="ok"] { background: #8a5a00; }
-.mwseo-cmp .mwseo-cmp__ring[data-state="bad"] { background: #d63638; }
+/* 1.2, low-stimulus: no red or warning colours. The number and the verdict carry the meaning; one accent colour. */
+.mwseo-cmp .mwseo-cmp__ring { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; box-sizing: border-box; border-radius: 50%; border: 2px solid #721E97; font-size: 15px; font-weight: 700; color: #27212B; background: #fff; }
 .mwseo-cmp__verdict { font-weight: 600; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+/* Room for two lines of verdict, so a shorter or longer verdict does not move the tabs below. */
+.mwseo-cmp__overview .mwseo-cmp__verdict { min-height: 2.7em; display: flex; align-items: center; }
 
 .mwseo-cmp__quick { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -34,10 +34,8 @@
 .mwseo-cmp__heading-text { min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .mwseo-cmp__checks li { position: relative; margin: 0; padding: 4px 0 4px 18px; }
-.mwseo-cmp__checks li::before { content: ""; position: absolute; left: 0; top: 10px; width: 10px; height: 10px; border-radius: 50%; background: #8c8f94; }
-.mwseo-cmp__checks li.mwseo-good::before { background: #00a32a; }
-.mwseo-cmp__checks li.mwseo-ok::before { background: #dba617; }
-.mwseo-cmp__checks li.mwseo-bad::before { background: #d63638; }
+.mwseo-cmp__checks li::before { content: ""; position: absolute; left: 0; top: 10px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #8c8f94; background: transparent; }
+.mwseo-cmp__checks li.mwseo-good::before { border-color: #721E97; background: #721E97; }
 .mwseo-cmp__checks .mwseo-pts { display: inline-block; min-width: 34px; color: #646970; font-variant-numeric: tabular-nums; }
 .mwseo-cmp__go.components-button.is-link { height: auto; padding: 0; text-decoration: underline; white-space: normal; text-align: left; }
 
@@ -71,3 +69,37 @@
 .mwseo-cmp button:focus-visible,
 .mwseo-cmp input:focus-visible,
 .mwseo-cmp textarea:focus-visible { outline-color: #721E97; }
+
+/* 1.2: compact overview on top, tabs below. */
+/* border-box: the measured offsetHeight is reused as min-height, so padding and border must count in it. */
+.mwseo-cmp__overview { position: sticky; top: 0; z-index: 1; box-sizing: border-box; background: #fff; border-bottom: 1px solid #E6E0E9; padding-bottom: 8px; }
+.mwseo-cmp__overview .mwseo-cmp__sections { margin: 0 16px 4px; font-variant-numeric: tabular-nums; }
+.mwseo-cmp__summary { margin: 0 16px; color: #50575e; }
+.mwseo-cmp__summary .components-button.is-link { height: auto; padding: 0; vertical-align: baseline; }
+/* Short screens or zoom: the overview scrolls with the rest, so the tabs and fields keep their room. */
+@media (max-height: 700px) {
+	.mwseo-cmp__overview { position: static; }
+}
+/* Five tabs on one line in the 280px sidebar; they wrap only when the sidebar is narrower (zoom). */
+.mwseo-cmp__tabs .components-tab-panel__tabs { display: flex; flex-wrap: wrap; justify-content: space-between; border-bottom: 1px solid #E6E0E9; padding: 0 2px; }
+.mwseo-cmp__tabs .components-tab-panel__tabs-item { flex: 0 1 auto; height: auto; min-height: 36px; padding: 6px 3px; font-size: 12px; }
+/* Only an underline marks the active tab: bold text would change its width and shift the other tabs. */
+.mwseo-cmp__tabs .components-tab-panel__tabs-item.is-active { box-shadow: inset 0 -2px 0 #721E97; font-weight: inherit; }
+.mwseo-cmp__tabs .components-tab-panel__tabs-item:focus-visible { outline: 2px solid #721E97; outline-offset: -2px; box-shadow: none; }
+.mwseo-cmp__panel { padding: 12px 16px; }
+.mwseo-cmp__panel .mwseo-cmp__note { margin: 0 0 8px; }
+.mwseo-cmp__panel .mwseo-cmp__notices { margin: 12px 0 0; }
+
+/* Checks under a field sit close to it. */
+.mwseo-cmp__checks--field { margin: -8px 0 16px; font-size: 12px; }
+
+/* Snippet: what a search result could show; the counts are small under it. */
+.mwseo-cmp__snippet { display: flex; flex-direction: column; gap: 2px; padding: 10px; border: 1px solid #E6E0E9; border-radius: 4px; }
+.mwseo-cmp__snippet-url { font-size: 12px; color: #50575e; overflow-wrap: anywhere; }
+.mwseo-cmp__snippet-title { font-size: 15px; color: #721E97; line-height: 1.3; overflow-wrap: anywhere; }
+.mwseo-cmp__snippet-desc { font-size: 12px; color: #3c4043; line-height: 1.45; overflow-wrap: anywhere; }
+.mwseo-cmp__snippet-count { margin: 4px 0 16px; font-size: 11px; color: #625A65; }
+
+/* The "no headings yet" line can take focus (Go to: Headings with no headings); show it like the buttons do. */
+.mwseo-cmp__empty:focus { outline: 2px solid #721E97; outline-offset: 2px; }
+.mwseo-trends { min-height: 1.4em; margin: 0 0 12px; color: #50575e; }
