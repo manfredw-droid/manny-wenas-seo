@@ -93,7 +93,10 @@ async def main():
 
         # Overview and tab roles, with resolving ARIA references.
         check('2 H2 · 1 H3' in await page.locator('.mwseo-cmp__summary').inner_text(), 'overview counts H2 and H3')
-        check(await page.locator('.mwseo-cmp__head').get_attribute('aria-atomic') == 'true', 'score and verdict are announced together (aria-atomic)')
+        head = page.locator('.mwseo-cmp__head')
+        check(await head.get_attribute('aria-live') == 'polite' and await head.get_attribute('aria-atomic') == 'true'
+              and await head.locator('.mwseo-cmp__ring').count() == 1 and await head.locator('.mwseo-cmp__verdict').count() == 1,
+              'score and verdict sit in one polite live region that is announced whole')
         names = [t.strip() for t in await page.locator('.mwseo-cmp__tabs [role="tab"]').all_inner_texts()]
         check(names == TABS, 'tabs in order: ' + ', '.join(names))
         rows = await page.evaluate("new Set([...document.querySelectorAll('.mwseo-cmp__tabs [role=tab]')].map(t=>Math.round(t.getBoundingClientRect().top))).size")
@@ -179,16 +182,41 @@ async def main():
             reds += await page.evaluate(RED)
         check(not reds, 'no red in any tab, pseudo-elements included' + (': ' + '; '.join(reds[:3]) if reds else ''))
         check(await page.locator('button[aria-label="Manny Wenas SEO"] .components-badge, button[aria-label="Manny Wenas SEO"] [class*="count"]').count() == 0, 'no badge or count on the toolbar icon')
+        # Quiet while typing: nothing in the sidebar outside the field being typed in changes per key
+        # (overview, tab places, the whole panel's text, the Headings list, Trends and Search Console lines),
+        # sampled after every key; after the pause it does change (control).
+        SNAP = """(() => { const c=document.querySelector('.mwseo-cmp'); const o=c.querySelector('.mwseo-cmp__overview');
+            const tabs=[...c.querySelectorAll('[role=tab]')].map(t=>{const r=t.getBoundingClientRect(); return Math.round(r.left)+','+Math.round(r.top);}).join(';');
+            const panel=c.querySelector('[role=tabpanel]'); return JSON.stringify([o.innerText, o.offsetHeight, tabs, panel ? panel.innerText : '']); })()"""
+        async def quiet_typing(label, type_into, keys):
+            before = await page.evaluate(SNAP)
+            changed_at = ''
+            for i, key in enumerate(keys):
+                await type_into(key)
+                await page.wait_for_timeout(90)
+                if not changed_at and await page.evaluate(SNAP) != before:
+                    changed_at = f'after key {i + 1} ({key!r})'
+            check(not changed_at, f'{label}: the sidebar stays as it was while typing {len(keys)} keys' + (' (changed ' + changed_at + ')' if changed_at else ''))
+            await page.wait_for_timeout(PAUSE + 2500)
+            check(await page.evaluate(SNAP) != before, f'{label}: after the pause the sidebar does update (control)')
         await tab(page, 'Focus').click()
-        score_before = await page.locator('.mwseo-cmp__head').inner_text()
-        tabs_before = await tab_boxes(page)
-        await page.fill('#mwseo_focus', 'rankings')
-        await page.wait_for_timeout(1000)
-        check(await page.locator('.mwseo-cmp__head').inner_text() == score_before and await tab_boxes(page) == tabs_before, 'nothing in the overview changes 1 s into typing')
-        await page.wait_for_timeout(PAUSE + 2500)
-        check(await page.locator('.mwseo-cmp__head').inner_text() != score_before, 'after the pause the score does update (control)')
-        check(await tab_boxes(page) == tabs_before, 'a new result does not move the tabs')
+        # A different keyphrase, so the score is sure to change after the pause.
+        await page.locator('#mwseo_focus').click()
+        await page.locator('#mwseo_focus').press('ControlOrMeta+a')
+        await quiet_typing('keyphrase field', lambda k: page.keyboard.press(k), list('rankings'))
+        # Typing a heading in the text: the Headings tab and the H2/H3 count wait for the pause.
+        await tab(page, 'Headings').click()
+        canvas = page.frame_locator('iframe[name="editor-canvas"]') if await page.locator('iframe[name="editor-canvas"]').count() else page
+        heading = canvas.locator('h2.wp-block-heading', has_text='How the final turned').first
+        await heading.click()
+        await page.keyboard.press('End')
+        await quiet_typing('a heading in the text', lambda k: page.keyboard.press(k), list(' late'))
+        check('How the final turned late' in await page.locator('.mwseo-cmp__headings').inner_text(), 'the Headings list shows the edited heading after the pause')
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost()", timeout=30000)
+        await tab(page, 'Focus').click()
         await page.fill('#mwseo_focus', 'Alcaraz Australian Open final')
+        await page.wait_for_timeout(PAUSE + 1500)
 
         # Distraction-free mode through WordPress's own toggle, whichever this version has.
         toggled = await page.evaluate("""(() => { const ed=wp.data.dispatch('core/editor'), ep=wp.data.dispatch('core/edit-post');
@@ -221,14 +249,19 @@ async def main():
         check(ring_shown, 'scrolled down: the score is still visible, not under the WordPress header')
         links = await page.locator('.mwseo-cmp__go').count()
         await page.locator('.mwseo-cmp__go').nth(links - 1).focus()
-        hidden_at = []
-        for _ in range(links - 1):
-            await page.keyboard.press('Shift+Tab')
-            await page.wait_for_timeout(120)
+        hidden_at, wrong = [], []
+        for n in range(links - 1, -1, -1):
+            if n < links - 1:
+                await page.keyboard.press('Shift+Tab')
+                await page.wait_for_timeout(120)
+            # Each step must land on the expected Go to link (the first one included), visible and uncovered.
+            if not await page.evaluate(f"document.activeElement === document.querySelectorAll('.mwseo-cmp__go')[{n}]"):
+                wrong.append(str(n))
             state = await page.evaluate(FOCUS_VISIBLE)
             if state != 'ok':
-                hidden_at.append(state)
-        check(not hidden_at, f'Shift+Tab through {links} Go to links: focus never covered' + (': ' + '; '.join(hidden_at[:2]) if hidden_at else ''))
+                hidden_at.append(f'link {n}: {state}')
+        check(not wrong, f'Shift+Tab visits all {links} Go to links in order' + (': missed ' + ', '.join(wrong) if wrong else ''))
+        check(not hidden_at, f'focus on each of them is in view and not covered' + (': ' + '; '.join(hidden_at[:2]) if hidden_at else ''))
         await ctx.close()
         ctx = await browser.new_context(viewport={'width': 1280, 'height': 900})
         page = await ctx.new_page()
@@ -293,7 +326,12 @@ async def main():
             await page.keyboard.press('Tab')
         await page.wait_for_timeout(300)
         check(await page.evaluate("document.activeElement.id") == 'mwseo_focus', '200% zoom: Tab from the tab list reaches the keyphrase field')
-        check(await page.evaluate(FOCUS_VISIBLE) == 'ok' and await page.evaluate("(()=>{const c=getComputedStyle(document.activeElement); return c.outlineStyle!=='none' || c.boxShadow!=='none';})()"), '200% zoom: the keyphrase field is visible, uncovered and shows focus')
+        STYLE = "(()=>{const c=getComputedStyle(document.getElementById('mwseo_focus')); return [c.outlineStyle,c.outlineWidth,c.outlineColor,c.boxShadow,c.borderColor].join('|');})()"
+        focused_style = await page.evaluate(STYLE)
+        check(await page.evaluate(FOCUS_VISIBLE) == 'ok', '200% zoom: the keyphrase field is in view and uncovered')
+        await page.evaluate("document.activeElement.blur()")
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STYLE) != focused_style, '200% zoom: the field looks different with keyboard focus than without (a visible focus indicator)')
         await browser.close()
     print(f'{checks} checks, {len(failures)} failures', flush=True)
     sys.exit(1 if failures else 0)

@@ -161,10 +161,14 @@ class MWSEO_Rest {
 				'post_name'    => sanitize_title( (string) $req->get_param( 'slug' ) ),
 				'meta'         => array(),
 			);
-			foreach ( array( 'post_title', 'post_excerpt', 'post_password' ) as $field ) {
+			foreach ( array( 'post_title', 'post_excerpt' ) as $field ) {
 				if ( isset( $preview[ $field ] ) && is_string( $preview[ $field ] ) ) {
-					$edits[ $field ] = 'post_password' === $field ? $preview[ $field ] : wp_kses_post( $preview[ $field ] );
+					$edits[ $field ] = wp_kses_post( $preview[ $field ] );
 				}
+			}
+			// The editor only says whether the post has a password; the frontend only needs to know that.
+			if ( isset( $preview['protected'] ) ) {
+				$edits['post_password'] = rest_sanitize_boolean( $preview['protected'] ) ? 'protected' : '';
 			}
 			foreach ( array( 'title' => 'sanitize_text_field', 'desc' => 'sanitize_textarea_field' ) as $key => $clean ) {
 				if ( isset( $preview['meta'][ $key ] ) && is_string( $preview['meta'][ $key ] ) ) {

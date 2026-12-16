@@ -70,7 +70,8 @@
 			result.preview = {
 				post_title: ed.getEditedPostAttribute( 'title' ) || '',
 				post_excerpt: ed.getEditedPostAttribute( 'excerpt' ) || '',
-				post_password: ed.getEditedPostAttribute( 'password' ) || '',
+				// Only whether there is a password: the password itself never leaves the editor.
+				protected: !! ed.getEditedPostAttribute( 'password' ),
 				meta: {}
 			};
 			[ 'title', 'desc' ].forEach( function ( key ) {

@@ -348,7 +348,7 @@
 	function Trends( props ) {
 		var pair = useState( null ), result = pair[ 0 ], setResult = pair[ 1 ];
 		useEffect( function () {
-			// The old result stays until a new one arrives, so the fields below do not move.
+			// The line keeps its place; a score is only shown for the keyphrase it belongs to.
 			if ( ! core.cfg.ajax || ! props.phrase.trim() ) { setResult( null ); return; }
 			var active = true, controller = new window.AbortController();
 			var timer = setTimeout( function () {
@@ -357,8 +357,8 @@
 				window.fetch( ajax.url, { method: 'POST', body: body, signal: controller.signal } )
 					.then( function ( response ) { return response.json(); } )
 					.then( function ( response ) {
-						if ( active && response && response.success && response.data ) { setResult( response.data ); }
-					} ).catch( function () {} );
+						setResult( active && response && response.success && response.data ? { phrase: props.phrase, data: response.data } : null );
+					} ).catch( function () { if ( active ) { setResult( null ); } } );
 			}, 0 );
 			return function () { active = false; clearTimeout( timer ); controller.abort(); };
 		}, [ props.phrase ] );
@@ -366,7 +366,8 @@
 			return null;
 		}
 		// The line keeps its place while there is no score, so nothing below it jumps when one arrives.
-		return el( 'p', { className: 'mwseo-trends' }, result ? t.trends + ': ' + t.average + ' ' + result.average + '/100' : '\u00a0' );
+		var current = result && result.phrase === props.phrase ? result.data : null;
+		return el( 'p', { className: 'mwseo-trends' }, current ? t.trends + ': ' + t.average + ' ' + current.average + '/100' : '\u00a0' );
 	}
 
 	// Search Console rows for this post, kept while the editor is open so switching tabs does not ask again.
@@ -390,16 +391,16 @@
 			core.edit( 'related', related );
 		}
 		var suggestions = ( rows || [] ).filter( function ( row ) { return row.query.toLowerCase() !== props.focus.toLowerCase(); } ).slice( 0, 6 );
+		// One state line, and the only live region here: not connected, error, loading or no data.
+		var state = ! core.cfg.hasGsc ? t.notConnected : error || ( rows === null ? t.analysing : ( ! rows.length ? t.noData : '' ) );
 		return el( Fragment, null,
-			el( Button, { className: 'mwseo-cmp__gsc-suggest', variant: 'secondary', onClick: function () { setShow( ! show ); } }, t.suggest ),
-			show ? el( 'div', null,
-				// Only the one-line state is announced; the list of suggestions is read when the writer goes there.
-				el( 'p', { role: 'status' }, ! core.cfg.hasGsc ? t.notConnected : error || ( rows === null ? t.analysing : ( ! suggestions.length ? t.noData : '' ) ) ),
-				el( 'ul', null, suggestions.map( function ( row ) { return el( 'li', { key: row.query }, row.query + ' (' + row.impressions + ') ',
+			el( Button, { className: 'mwseo-cmp__gsc-suggest', variant: 'secondary', 'aria-expanded': show, onClick: function () { setShow( ! show ); } }, t.suggest ),
+			el( 'p', { className: 'mwseo-cmp__gsc-state', role: 'status' }, state ),
+			show && rows && rows.length ? ( suggestions.length
+				? el( 'ul', { className: 'mwseo-cmp__suggestions' }, suggestions.map( function ( row ) { return el( 'li', { key: row.query }, row.query + ' (' + row.impressions + ') ',
 					el( Button, { variant: 'link', 'aria-label': t.useQuery.replace( '%s', row.query ), onClick: function () { useQuery( row.query ); } }, t.use ) ); } ) )
-			) : null,
-			! core.cfg.hasGsc ? el( 'p', null, t.notConnected ) : error ? el( 'p', { role: 'status' }, error ) :
-				rows === null ? el( 'p', null, t.analysing ) : ! rows.length ? el( 'p', null, t.noData ) :
+				: el( 'p', null, t.noSuggestions ) ) : null,
+			! rows || ! rows.length ? null :
 					el( 'table', { className: 'mwseo-cmp__queries' },
 						el( 'thead', null, el( 'tr', null, [ t.query, t.clicks, t.impressions, t.position ].map( function ( label ) { return el( 'th', { key: label }, label ); } ) ) ),
 						el( 'tbody', null, rows.slice( 0, 10 ).map( function ( row ) { return el( 'tr', { key: row.query },
@@ -450,9 +451,15 @@
 				return;
 			}
 			var header = area.querySelector( '.interface-complementary-area-header' );
+			// The overview only grows while the editor is open, never shrinks back: a shorter verdict after
+			// the next pause leaves the tabs where they are.
+			var tallest = 0;
 			function update() {
 				var top = header ? header.offsetHeight : 0;
 				node.style.top = top + 'px';
+				node.style.minHeight = '';
+				tallest = Math.max( tallest, node.offsetHeight );
+				node.style.minHeight = tallest + 'px';
 				var sticky = window.getComputedStyle( node ).position === 'sticky';
 				area.style.scrollPaddingTop = sticky ? ( top + node.offsetHeight ) + 'px' : '';
 			}

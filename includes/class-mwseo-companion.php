@@ -51,6 +51,7 @@ class MWSEO_Companion {
 			'noData'         => __( 'No Search Console data for this URL yet.', 'manny-wenas-seo' ),
 			'notConnected'   => __( 'Search Console is not connected. Go to Manny Wenas SEO → Search Console to connect.', 'manny-wenas-seo' ),
 			'use'            => __( 'Use', 'manny-wenas-seo' ),
+			'noSuggestions'  => __( 'No other queries to suggest.', 'manny-wenas-seo' ),
 			/* translators: %s: a Search Console query */
 			'useQuery'       => __( 'Use “%s” as a related keyphrase', 'manny-wenas-seo' ),
 			'error'          => __( 'Something went wrong.', 'manny-wenas-seo' ),
