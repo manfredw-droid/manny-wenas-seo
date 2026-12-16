@@ -195,12 +195,29 @@
 		return !! ( prefs.get( 'core', 'distractionFree' ) || prefs.get( 'core/edit-post', 'distractionFree' ) );
 	}
 
+	/**
+	 * A value that only changes after a pause: while the writer types, the sidebar keeps showing the
+	 * last settled value, so nothing in it moves per key. The first value is used at once.
+	 */
+	function useSettled( value ) {
+		var pair = useState( value ), settled = pair[ 0 ], setSettled = pair[ 1 ];
+		useEffect( function () {
+			if ( value === settled ) {
+				return;
+			}
+			var timer = setTimeout( function () { setSettled( value ); }, core.PAUSE );
+			return function () { clearTimeout( timer ); };
+		}, [ value ] );
+		return settled;
+	}
+
 	/** Score and verdict. Neutral: the number and the words carry the meaning, not a colour. */
 	function Ring( props ) {
 		var res = props.res;
 		return el(
 			'div',
-			{ className: 'mwseo-cmp__head', 'aria-live': 'polite' },
+			// One announcement with the number and the verdict together.
+			{ className: 'mwseo-cmp__head', 'aria-live': 'polite', 'aria-atomic': 'true' },
 			el(
 				'div',
 				{ className: 'mwseo-ring mwseo-cmp__ring', role: 'img', 'aria-label': t.checksScore + ( res ? ': ' + res.score : '' ) },
@@ -253,6 +270,8 @@
 
 	function FocusTab() {
 		var meta = useMeta();
+		// Trends and the Search Console suggestions follow the keyphrase after a pause, not per key.
+		var settledFocus = useSettled( meta ? core.value( meta, 'focus' ) || '' : '' );
 		if ( ! meta ) { return el( 'p', null, t.loading ); }
 		var related = core.value( meta, 'related' );
 		function relatedField( index ) {
@@ -267,74 +286,50 @@
 		}
 		return el( Fragment, null,
 			textField( meta, 'focus', t.keyphrase, t.matching ),
-			el( Trends, { phrase: core.value( meta, 'focus' ) || '' } ),
+			el( Trends, { phrase: settledFocus } ),
 			relatedField( 0 ), relatedField( 1 ),
 			el( 'h4', { className: 'mwseo-cmp__group' }, t.gsc ),
-			el( GSC, { related: related, focus: core.value( meta, 'focus' ) || '' } )
+			el( GSC, { related: related, focus: settledFocus } )
 		);
 	}
 
-	/** What the search result will roughly show, as the plugin prints it when no other SEO plugin does. */
-	function usePreview( meta ) {
-		var post = useSelect( function ( select ) {
-			var ed = select( 'core/editor' );
-			return {
-				title: ed.getEditedPostAttribute( 'title' ) || '',
-				excerpt: ed.getEditedPostAttribute( 'excerpt' ) || '',
-				password: ed.getEditedPostAttribute( 'password' ) || '',
-				link: ed.getPermalink ? ed.getPermalink() || '' : '',
-				content: ed.getEditedPostContent()
-			};
-		}, [] );
-		// The fallback description comes from the text; it is worked out after a pause in typing, not per key.
-		var fallbackPair = useState( function () { return firstWords( post.content ); } );
-		var fallback = fallbackPair[ 0 ], setFallback = fallbackPair[ 1 ];
-		useEffect( function () {
-			var timer = setTimeout( function () { setFallback( firstWords( post.content ) ); }, core.PAUSE );
-			return function () { clearTimeout( timer ); };
-		}, [ post.content ] );
-		var cfg = core.cfg;
-		if ( cfg.ownsTitle ) {
-			return { title: ( cfg.effectiveTitle || {} ).title || '', desc: ( cfg.effectiveTitle || {} ).desc || '', link: post.link };
-		}
-		var name  = post.title || t.noTitle;
-		var title = core.value( meta, 'title' ) || '';
-		title = cfg.frontTitle ? ( title ? fillVars( title, name ) : cfg.frontTitle ) : fillVars( title || cfg.titleTemplate || '%%title%%', name );
-		var desc = core.value( meta, 'desc' ) || '';
-		if ( ! desc ) {
-			desc = post.password ? '' : ( post.excerpt ? core.plainText( post.excerpt ) : fallback );
-		}
-		return { title: title, desc: desc, link: post.link };
-	}
-	function fillVars( template, title ) {
-		var vars = { '%%title%%': title, '%%sitename%%': core.cfg.siteName || '', '%%tagline%%': core.cfg.tagline || '', '%%sep%%': core.cfg.separator || '-' };
-		return core.plainText( String( template ).replace( /%%(title|sitename|tagline|sep)%%/g, function ( m ) { return vars[ m ]; } ) );
-	}
-	function firstWords( html ) {
-		var words = core.plainText( String( html || '' ).replace( /<br\s*\/?>|<\/(p|h[1-6]|li|div|blockquote|figcaption|td|th|dt|dd|pre)>/gi, '$& ' ) ).split( ' ' ).filter( Boolean );
-		return words.length > 28 ? words.slice( 0, 28 ).join( ' ' ) + '…' : words.join( ' ' );
-	}
-
+	/**
+	 * Snippet: the fields first, so the preview below cannot push the field being edited down. The
+	 * preview comes from the server (MWSEO_Head::preview(), the code that prints the real tags) with the
+	 * score, after the same pause in typing.
+	 */
 	function SnippetTab( props ) {
 		var meta = useMeta();
-		var preview = usePreview( meta || {} );
+		var link = useSettled( useSelect( function ( select ) {
+			var ed = select( 'core/editor' );
+			return ed.getPermalink ? ed.getPermalink() || '' : '';
+		}, [] ) );
 		if ( ! meta ) { return el( 'p', null, t.loading ); }
+		if ( core.cfg.ownsTitle ) {
+			return el( Fragment, null,
+				el( 'p', null, t.ownedElsewhere ),
+				el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
+				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+			);
+		}
+		var preview = props.res && props.res.preview;
 		return el( Fragment, null,
-			el( 'div', { className: 'mwseo-cmp__snippet', 'aria-label': t.snippetLabel, role: 'group' },
-				el( 'span', { className: 'mwseo-cmp__snippet-url' }, preview.link ),
-				el( 'span', { className: 'mwseo-cmp__snippet-title' }, preview.title ),
-				el( 'span', { className: 'mwseo-cmp__snippet-desc' }, preview.desc || t.noDescription )
-			),
-			el( 'p', { className: 'mwseo-cmp__snippet-count' },
-				t.titleLength.replace( '%d', String( preview.title.length ) ) + ' · ' + t.descLength.replace( '%d', String( preview.desc.length ) ) ),
-			core.cfg.ownsTitle ? el( 'p', null, t.ownedElsewhere ) : el( Fragment, null,
-				textField( meta, 'title', t.seoTitle, t.titleHelp ),
-				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.title } ),
-				textField( meta, 'desc', t.metaDesc, t.descHelp, true ),
-				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.desc } )
-			),
+			textField( meta, 'title', t.seoTitle, t.titleHelp ),
+			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.title } ),
+			textField( meta, 'desc', t.metaDesc, t.descHelp, true ),
+			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.desc } ),
 			el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
-			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } ),
+			el( 'h4', { className: 'mwseo-cmp__group' }, t.snippetLabel ),
+			preview ? el( Fragment, null,
+				el( 'div', { className: 'mwseo-cmp__snippet', role: 'group', 'aria-label': t.snippetLabel },
+					el( 'span', { className: 'mwseo-cmp__snippet-url' }, link ),
+					el( 'span', { className: 'mwseo-cmp__snippet-title' }, preview.title ),
+					el( 'span', { className: 'mwseo-cmp__snippet-desc' }, preview.desc || t.noDescription )
+				),
+				el( 'p', { className: 'mwseo-cmp__snippet-count' },
+					t.titleLength.replace( '%d', String( preview.title.length ) ) + ' · ' + t.descLength.replace( '%d', String( preview.desc.length ) ) )
+			) : el( 'p', { className: 'mwseo-cmp__empty' }, t.analysing )
 		);
 	}
 
@@ -353,8 +348,8 @@
 	function Trends( props ) {
 		var pair = useState( null ), result = pair[ 0 ], setResult = pair[ 1 ];
 		useEffect( function () {
-			setResult( null );
-			if ( ! core.cfg.ajax || ! props.phrase.trim() ) { return; }
+			// The old result stays until a new one arrives, so the fields below do not move.
+			if ( ! core.cfg.ajax || ! props.phrase.trim() ) { setResult( null ); return; }
 			var active = true, controller = new window.AbortController();
 			var timer = setTimeout( function () {
 				var ajax = core.cfg.ajax;
@@ -364,10 +359,14 @@
 					.then( function ( response ) {
 						if ( active && response && response.success && response.data ) { setResult( response.data ); }
 					} ).catch( function () {} );
-			}, 800 );
+			}, 0 );
 			return function () { active = false; clearTimeout( timer ); controller.abort(); };
 		}, [ props.phrase ] );
-		return result ? el( 'p', { className: 'mwseo-trends' }, t.trends + ': ' + t.average + ' ' + result.average + '/100' ) : null;
+		if ( ! core.cfg.ajax ) {
+			return null;
+		}
+		// The line keeps its place while there is no score, so nothing below it jumps when one arrives.
+		return el( 'p', { className: 'mwseo-trends' }, result ? t.trends + ': ' + t.average + ' ' + result.average + '/100' : '\u00a0' );
 	}
 
 	// Search Console rows for this post, kept while the editor is open so switching tabs does not ask again.
@@ -393,10 +392,11 @@
 		var suggestions = ( rows || [] ).filter( function ( row ) { return row.query.toLowerCase() !== props.focus.toLowerCase(); } ).slice( 0, 6 );
 		return el( Fragment, null,
 			el( Button, { className: 'mwseo-cmp__gsc-suggest', variant: 'secondary', onClick: function () { setShow( ! show ); } }, t.suggest ),
-			show ? el( 'div', { role: 'status' },
-				! core.cfg.hasGsc ? t.notConnected : error || ( rows === null ? t.analysing : ( ! suggestions.length ? t.noData : '' ) ),
+			show ? el( 'div', null,
+				// Only the one-line state is announced; the list of suggestions is read when the writer goes there.
+				el( 'p', { role: 'status' }, ! core.cfg.hasGsc ? t.notConnected : error || ( rows === null ? t.analysing : ( ! suggestions.length ? t.noData : '' ) ) ),
 				el( 'ul', null, suggestions.map( function ( row ) { return el( 'li', { key: row.query }, row.query + ' (' + row.impressions + ') ',
-					el( Button, { variant: 'link', onClick: function () { useQuery( row.query ); } }, t.use ) ); } ) )
+					el( Button, { variant: 'link', 'aria-label': t.useQuery.replace( '%s', row.query ), onClick: function () { useQuery( row.query ); } }, t.use ) ); } ) )
 			) : null,
 			! core.cfg.hasGsc ? el( 'p', null, t.notConnected ) : error ? el( 'p', { role: 'status' }, error ) :
 				rows === null ? el( 'p', null, t.analysing ) : ! rows.length ? el( 'p', null, t.noData ) :
@@ -416,6 +416,7 @@
 		var msg     = _msg[ 0 ];
 		var setMsg  = _msg[ 1 ];
 		var listRef = useRef( null );
+		var overviewRef = useRef( null );
 		// The tab only changes when the writer chooses one (a tab, or a "Go to" link); never by itself.
 		var tabPair = useState( savedTab ), tab = tabPair[ 0 ], setTab = tabPair[ 1 ];
 		// Bumped when a link (not the tab list) switches tabs, so the tab list remounts on that tab.
@@ -426,13 +427,48 @@
 			return core.onScore( setRes );
 		}, [] );
 
-		var signature = useSelect( headingSignature, [] );
+		// Headings and their count follow the text after a pause in typing, like the score.
+		var signature = useSettled( useSelect( headingSignature, [] ) );
 		var hidden    = useSelect( distractionFree, [] );
 		var headings  = JSON.parse( signature );
 
+		// Cleared first, so the same message is announced again when the same thing happens twice.
 		function say( key ) {
-			setMsg( key ? ( t[ key ] || '' ) : '' );
+			setMsg( '' );
+			if ( key ) {
+				window.requestAnimationFrame( function () { setMsg( t[ key ] || '' ); } );
+			}
 		}
+
+		// The overview sticks just below WordPress's own sidebar header (which is sticky too), and the
+		// sidebar's scroll area keeps both heights free when it scrolls a focused control into view,
+		// so neither can cover it.
+		useEffect( function () {
+			var node = overviewRef.current;
+			var area = node && node.closest( '.interface-complementary-area' );
+			if ( ! area || ! window.ResizeObserver ) {
+				return;
+			}
+			var header = area.querySelector( '.interface-complementary-area-header' );
+			function update() {
+				var top = header ? header.offsetHeight : 0;
+				node.style.top = top + 'px';
+				var sticky = window.getComputedStyle( node ).position === 'sticky';
+				area.style.scrollPaddingTop = sticky ? ( top + node.offsetHeight ) + 'px' : '';
+			}
+			var observer = new window.ResizeObserver( update );
+			observer.observe( node );
+			if ( header ) {
+				observer.observe( header );
+			}
+			window.addEventListener( 'resize', update );
+			update();
+			return function () {
+				observer.disconnect();
+				window.removeEventListener( 'resize', update );
+				area.style.scrollPaddingTop = '';
+			};
+		}, [ hidden ] );
 
 		function choose( name ) {
 			setTab( name );
@@ -462,9 +498,10 @@
 		function showHeadings() {
 			say( '' );
 			jumpTo( 'headings', function () {
-				var first = listRef.current && listRef.current.querySelector( 'button' );
-				if ( first ) {
-					first.focus();
+				// The first heading, or the "no headings yet" line when there is none, so focus is never lost.
+				var target = listRef.current && ( listRef.current.querySelector( 'button' ) || listRef.current.querySelector( '.mwseo-cmp__empty' ) );
+				if ( target ) {
+					target.focus();
 				}
 			} );
 		}
@@ -499,7 +536,7 @@
 		} );
 
 		function headingItem( n ) {
-			var label = t.goToHeading.replace( '%s', n.text || t.untitled );
+			var label = t.goToHeading.replace( '%1$s', n.level === 3 ? t.level3 : t.level2 ).replace( '%2$s', n.text || t.untitled );
 			return el(
 				'li',
 				{ key: n.id, className: 'mwseo-cmp__heading mwseo-cmp__heading--h' + n.level },
@@ -517,8 +554,11 @@
 		}
 
 		// The Checks tab holds the checks about the text itself; field checks sit under their field.
+		// With another SEO plugin in charge there are no title and description fields here, so their checks
+		// stay in this list: every check that counts towards the score can be read somewhere.
+		var fieldIds = core.cfg.ownsTitle ? FIELD_CHECKS.slug : FIELD_CHECK_IDS;
 		var textChecks = ( res && res.checks ? res.checks : [] ).filter( function ( c ) {
-			return c.message && FIELD_CHECK_IDS.indexOf( c.id ) < 0;
+			return c.message && fieldIds.indexOf( c.id ) < 0;
 		} );
 
 		function panel( name ) {
@@ -529,7 +569,7 @@
 				return el( 'div', { ref: listRef },
 					tree.length
 						? el( 'ul', { className: 'mwseo-cmp__headings' }, tree.map( headingItem ) )
-						: el( 'p', { className: 'mwseo-cmp__empty' }, t.noHeadings )
+						: el( 'p', { className: 'mwseo-cmp__empty', tabIndex: -1 }, t.noHeadings )
 				);
 			}
 			if ( 'checks' === name ) {
@@ -547,17 +587,20 @@
 			return el( AdvancedTab );
 		}
 
-		var sections = Object.keys( res && res.sections || {} ).map( function ( key ) {
-			var section = res.sections[ key ];
-			return section.label + ' ' + ( section.na ? t.na : section.points + '/' + section.max );
+		// Always the same labels in the same place (dashes until the first result), so the tabs below
+		// do not move when a result arrives.
+		var labels = core.cfg.sectionLabels || {};
+		var sections = Object.keys( labels ).map( function ( key ) {
+			var section = res && res.sections && res.sections[ key ];
+			return labels[ key ] + ' ' + ( ! section ? '–' : section.na ? t.na : section.points + '/' + section.max );
 		} ).join( ' · ' );
 
 		return el(
 			'div',
 			{ className: 'mwseo-cmp' },
-			el( 'div', { className: 'mwseo-cmp__overview' },
+			el( 'div', { className: 'mwseo-cmp__overview', ref: overviewRef },
 				el( Ring, { res: res } ),
-				sections ? el( 'p', { className: 'mwseo-cmp__sections' }, sections ) : null,
+				el( 'p', { className: 'mwseo-cmp__sections' }, sections ),
 				el( 'p', { className: 'mwseo-cmp__summary' },
 					t.headingCount.replace( '%1$d', String( count[ 2 ] ) ).replace( '%2$d', String( count[ 3 ] ) ) + ' · ',
 					el( Button, { variant: 'link', className: 'mwseo-cmp__to-checks', onClick: function () { jumpTo( 'checks', function () {} ); } }, t.viewChecks )

@@ -63,6 +63,22 @@
 			result[ key ] = cfg.ownsTitle && ( key === 'title' || key === 'desc' )
 				? ( cfg.effectiveTitle || {} )[ key ] || '' : core.value( meta, key );
 		} );
+		// For the snippet preview, which the server builds with the code that prints the real tags. A SEO
+		// field goes along only when the writer changed it, so an untouched field is read as stored.
+		if ( ! cfg.ownsTitle ) {
+			var saved = ed.getCurrentPost().meta || {};
+			result.preview = {
+				post_title: ed.getEditedPostAttribute( 'title' ) || '',
+				post_excerpt: ed.getEditedPostAttribute( 'excerpt' ) || '',
+				post_password: ed.getEditedPostAttribute( 'password' ) || '',
+				meta: {}
+			};
+			[ 'title', 'desc' ].forEach( function ( key ) {
+				if ( meta[ '_mwseo_' + key ] !== saved[ '_mwseo_' + key ] ) {
+					result.preview.meta[ key ] = core.value( meta, key );
+				}
+			} );
+		}
 		return result;
 	}
 	function observe() {

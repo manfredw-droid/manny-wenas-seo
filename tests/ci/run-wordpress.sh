@@ -120,13 +120,17 @@ site equinox_
 t editor-custom-fields-wordpress.php
 t native-editor-wordpress.php
 t robots-location-wordpress.php
-# Needs the Twenty Twenty-Five theme, which ships with WordPress 6.7 and later.
-if [ -d "$WP/wp-content/themes/twentytwentyfive" ]; then
-	start_server && t native-frontend-wordpress.php
-	stop_server
-else
-	echo "::notice::native-frontend-wordpress.php skipped: Twenty Twenty-Five is not installed (WordPress $wp_version)."
+if start_server; then
+	# The editor's snippet preview against the tags the site serves.
+	t snippet-preview-wordpress.php
+	# Needs the Twenty Twenty-Five theme, which ships with WordPress 6.7 and later.
+	if [ -d "$WP/wp-content/themes/twentytwentyfive" ]; then
+		t native-frontend-wordpress.php
+	else
+		echo "::notice::native-frontend-wordpress.php skipped: Twenty Twenty-Five is not installed (WordPress $wp_version)."
+	fi
 fi
+stop_server
 
 # PHP notices, warnings or deprecations raised from the plugin's own files.
 if grep -n "plugins/manny-wenas-seo/" "$MWSEO_DEBUG_LOG"; then

@@ -15,6 +15,8 @@
 /* 1.2, low-stimulus: no red or warning colours. The number and the verdict carry the meaning; one accent colour. */
 .mwseo-cmp .mwseo-cmp__ring { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; flex: 0 0 auto; box-sizing: border-box; border-radius: 50%; border: 2px solid #721E97; font-size: 15px; font-weight: 700; color: #27212B; background: #fff; }
 .mwseo-cmp__verdict { font-weight: 600; line-height: 1.35; min-width: 0; overflow-wrap: anywhere; }
+/* Room for two lines of verdict, so a shorter or longer verdict does not move the tabs below. */
+.mwseo-cmp__overview .mwseo-cmp__verdict { min-height: 2.7em; display: flex; align-items: center; }
 
 .mwseo-cmp__quick { display: flex; flex-wrap: wrap; gap: 6px; }
 
@@ -70,7 +72,7 @@
 
 /* 1.2: compact overview on top, tabs below. */
 .mwseo-cmp__overview { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid #E6E0E9; padding-bottom: 8px; }
-.mwseo-cmp__overview .mwseo-cmp__sections { margin: 0 16px 4px; }
+.mwseo-cmp__overview .mwseo-cmp__sections { margin: 0 16px 4px; font-variant-numeric: tabular-nums; }
 .mwseo-cmp__summary { margin: 0 16px; color: #50575e; }
 .mwseo-cmp__summary .components-button.is-link { height: auto; padding: 0; vertical-align: baseline; }
 /* Short screens or zoom: the overview scrolls with the rest, so the tabs and fields keep their room. */
@@ -96,3 +98,7 @@
 .mwseo-cmp__snippet-title { font-size: 15px; color: #721E97; line-height: 1.3; overflow-wrap: anywhere; }
 .mwseo-cmp__snippet-desc { font-size: 12px; color: #3c4043; line-height: 1.45; overflow-wrap: anywhere; }
 .mwseo-cmp__snippet-count { margin: 4px 0 16px; font-size: 11px; color: #625A65; }
+
+/* The "no headings yet" line can take focus (Go to: Headings with no headings); show it like the buttons do. */
+.mwseo-cmp__empty:focus { outline: 2px solid #721E97; outline-offset: 2px; }
+.mwseo-trends { min-height: 1.4em; margin: 0 0 12px; color: #50575e; }

@@ -51,6 +51,8 @@ class MWSEO_Companion {
 			'noData'         => __( 'No Search Console data for this URL yet.', 'manny-wenas-seo' ),
 			'notConnected'   => __( 'Search Console is not connected. Go to Manny Wenas SEO → Search Console to connect.', 'manny-wenas-seo' ),
 			'use'            => __( 'Use', 'manny-wenas-seo' ),
+			/* translators: %s: a Search Console query */
+			'useQuery'       => __( 'Use “%s” as a related keyphrase', 'manny-wenas-seo' ),
 			'error'          => __( 'Something went wrong.', 'manny-wenas-seo' ),
 			'suggest'        => __( 'Suggest from Search Console', 'manny-wenas-seo' ),
 			'gsc'            => __( 'Search Console queries (last 28 days)', 'manny-wenas-seo' ),
@@ -83,8 +85,8 @@ class MWSEO_Companion {
 			'checksScore'    => __( 'Automated checks score', 'manny-wenas-seo' ),
 			'scoreNote'      => __( 'The number summarises the automated checks below. It does not judge the quality of your writing.', 'manny-wenas-seo' ),
 			'editSlug'       => __( 'Edit the URL slug in WordPress', 'manny-wenas-seo' ),
-			/* translators: %s: heading text */
-			'goToHeading'    => __( 'Go to heading: %s', 'manny-wenas-seo' ),
+			/* translators: 1: heading level (H2 or H3), 2: heading text */
+			'goToHeading'    => __( 'Go to %1$s heading: %2$s', 'manny-wenas-seo' ),
 			'untitled'       => __( '(empty heading)', 'manny-wenas-seo' ),
 			'level2'         => __( 'H2', 'manny-wenas-seo' ),
 			'level3'         => __( 'H3', 'manny-wenas-seo' ),
@@ -99,7 +101,6 @@ class MWSEO_Companion {
 			'headingCount'   => __( '%1$d H2 · %2$d H3', 'manny-wenas-seo' ),
 			'viewChecks'     => __( 'Checks', 'manny-wenas-seo' ),
 			'snippetLabel'   => __( 'Search result preview', 'manny-wenas-seo' ),
-			'noTitle'        => __( '(no title)', 'manny-wenas-seo' ),
 			'noDescription'  => __( 'No description: search engines choose text from the page.', 'manny-wenas-seo' ),
 			/* translators: %d: number of characters */
 			'titleLength'    => __( 'Title: %d characters', 'manny-wenas-seo' ),
@@ -126,12 +127,7 @@ class MWSEO_Companion {
 				'action' => MWSEO_Trends::ACTION,
 				'nonce'  => wp_create_nonce( MWSEO_Trends::ACTION ),
 			) : null,
-			// For the snippet preview: the same pieces MWSEO_Head uses to build the title.
-			'titleTemplate'  => (string) MWSEO_Options::get( 'title_template' ),
-			'separator'      => (string) MWSEO_Options::get( 'title_separator' ),
-			'siteName'       => get_bloginfo( 'name' ),
-			'tagline'        => get_bloginfo( 'description' ),
-			'frontTitle'     => MWSEO_Head::is_static_front_page( get_the_ID() ) ? MWSEO_Head::home_title() : '',
+			'sectionLabels'  => MWSEO_Scorer::section_labels(),
 			'effectiveTitle' => array(
 				'title' => MWSEO_Meta::get( get_the_ID(), 'title' ),
 				'desc'  => MWSEO_Meta::get( get_the_ID(), 'desc' ),

@@ -165,7 +165,7 @@ jobs:
           for i in $(seq 1 50); do curl -s -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.2; done
           pip install --quiet playwright
           mkdir -p "$RUNNER_TEMP/shots"
-          python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 "$post" "$RUNNER_TEMP/shots"
+          python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 $post "$RUNNER_TEMP/shots"
       - name: Keep the screenshots
         if: always()
         uses: actions/upload-artifact@v6

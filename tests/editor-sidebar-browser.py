@@ -1,18 +1,21 @@
 """
-1.2 sidebar in a real block editor (Chrome via Playwright): tabs, preference, low-stimulus rules.
+1.2 sidebar in a real block editor (Chrome via Playwright): tabs, preference, low-stimulus rules,
+and the snippet preview against the tags the site really prints.
 
-Usage: MWSEO_CI_ADMIN_PASSWORD=... python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 <post id> [shots dir]
+Usage: MWSEO_CI_ADMIN_PASSWORD=... python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 <post id> <post id without headings> [shots dir]
 
 Needs a throwaway WordPress served at that URL with Manny active (see tests/ci/editor-fixture.php).
-Checks the acceptance criteria from the 1.2 scope that only a browser can show.
+Each check states what it proves; where a check could pass without the behaviour, a control check
+next to it shows the behaviour is really there.
 """
-import asyncio, os, shutil, sys
+import asyncio, os, re, shutil, sys
 from playwright.async_api import async_playwright
 
-BASE, POST = sys.argv[1].rstrip('/'), int(sys.argv[2])
-SHOTS = sys.argv[3] if len(sys.argv) > 3 else ''
+BASE, POST, PLAIN = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3])
+SHOTS = sys.argv[4] if len(sys.argv) > 4 else ''
 PASSWORD = os.environ['MWSEO_CI_ADMIN_PASSWORD']
 TABS = ['Focus', 'Headings', 'Checks', 'Snippet', 'Advanced']
+PAUSE = 2000
 checks, failures = 0, []
 
 def check(ok, label):
@@ -35,150 +38,262 @@ async def login(page):
     await page.click('#wp-submit')
     await page.wait_for_load_state('networkidle')
 
-async def open_editor(page, open_sidebar=True):
-    await page.goto(f'{BASE}/wp-admin/post.php?post={POST}&action=edit')
+async def load_editor(page, post=POST):
+    await page.goto(f'{BASE}/wp-admin/post.php?post={post}&action=edit')
     await page.wait_for_selector('.editor-header, .edit-post-header', timeout=90000)
     await page.wait_for_timeout(2500)
     modal = page.locator('.components-modal__frame button[aria-label="Close"]')
     if await modal.count():
         await modal.first.click()
-    if open_sidebar and not await page.locator('.mwseo-cmp').count():
+
+async def open_sidebar(page):
+    if not await page.locator('.mwseo-cmp').count():
         await page.locator('button[aria-label="Manny Wenas SEO"]').first.click()
-    if open_sidebar:
-        await page.wait_for_selector('.mwseo-cmp', timeout=30000)
-        await page.wait_for_timeout(2500)
+    await page.wait_for_selector('.mwseo-cmp', timeout=30000)
+    await page.wait_for_timeout(PAUSE + 1500)
 
 def tab(page, name):
     return page.locator('.mwseo-cmp__tabs [role="tab"]', has_text=name).first
+
+async def tab_boxes(page):
+    return await page.evaluate("[...document.querySelectorAll('.mwseo-cmp__tabs [role=tab]')].map(t=>{const r=t.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top)];}).join(';')")
 
 async def shot(page, name):
     if SHOTS:
         await page.locator('.interface-complementary-area').first.screenshot(path=os.path.join(SHOTS, name + '.png'))
 
+# WCAG 2.4.11 (AA): a focused control may not be entirely hidden. Checked strictly: its first line is
+# inside the sidebar's visible area and nothing (such as the sticky overview) lies on top of it there.
+FOCUS_VISIBLE = """(() => { const e=document.activeElement; const r=e.getBoundingClientRect();
+    const box=(e.closest('.interface-complementary-area')||document.documentElement).getBoundingClientRect();
+    const top=Math.max(0, box.top), bottom=Math.min(innerHeight, box.bottom);
+    if (r.width===0 || r.top<top || r.top+12>bottom) return 'first line not in view (top ' + Math.round(r.top) + ', view ' + Math.round(top) + '-' + Math.round(bottom) + ')';
+    const hit=document.elementFromPoint(r.left+Math.min(10,r.width/2), r.top+Math.min(6,r.height/2));
+    return (hit===e || e.contains(hit)) ? 'ok' : 'covered by ' + (hit ? hit.className : 'nothing'); })()"""
+
 async def main():
     async with async_playwright() as p:
         exe = chrome()
         browser = await p.chromium.launch(executable_path=exe, args=['--no-sandbox']) if exe else await p.chromium.launch()
-        page = await browser.new_page(viewport={'width': 1280, 'height': 900})
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 900})
+        page = await ctx.new_page()
         errors = []
         page.on('pageerror', lambda e: errors.append(str(e)))
         page.on('console', lambda m: errors.append(m.text) if m.type == 'error' and 'mwseo' in m.text.lower() else None)
         await login(page)
-        await open_editor(page)
-        version = await page.evaluate("document.body.className.match(/branch-([0-9-]+)/) ? document.body.className.match(/branch-([0-9-]+)/)[1] : '?'")
-        print('WordPress branch', version)
+        await load_editor(page)
+        branch = await page.evaluate("(document.body.className.match(/branch-([0-9-]+)/)||[,'?'])[1]")
+        print('WordPress branch', branch, flush=True)
 
-        # The sidebar does not open by itself; the icon is pinned.
-        check(await page.locator('button[aria-label="Manny Wenas SEO"]').count() >= 1, 'Manny icon is pinned in the toolbar')
+        # Not opened by itself (fresh preferences from the fixture); the icon is pinned.
+        icon = page.locator('button[aria-label="Manny Wenas SEO"]').first
+        check(await icon.count() == 1, 'Manny icon is pinned in the toolbar')
+        check(await page.locator('.mwseo-cmp').count() == 0 and await icon.get_attribute('aria-expanded') != 'true', 'the sidebar is closed on a first visit')
+        await open_sidebar(page)
 
-        # Overview on top, five tabs below on one line, W3C tab roles.
-        check(await page.locator('.mwseo-cmp__overview .mwseo-cmp__ring').count() == 1, 'overview shows the score')
+        # Overview and tab roles, with resolving ARIA references.
         check('2 H2 · 1 H3' in await page.locator('.mwseo-cmp__summary').inner_text(), 'overview counts H2 and H3')
+        check(await page.locator('.mwseo-cmp__head').get_attribute('aria-atomic') == 'true', 'score and verdict are announced together (aria-atomic)')
         names = [t.strip() for t in await page.locator('.mwseo-cmp__tabs [role="tab"]').all_inner_texts()]
         check(names == TABS, 'tabs in order: ' + ', '.join(names))
         rows = await page.evaluate("new Set([...document.querySelectorAll('.mwseo-cmp__tabs [role=tab]')].map(t=>Math.round(t.getBoundingClientRect().top))).size")
         check(rows == 1, 'the five tabs fit on one line')
-        aria = await page.evaluate("""(() => { const tabs=[...document.querySelectorAll('.mwseo-cmp__tabs [role=tablist] [role=tab]')];
-            const panel=document.querySelector('.mwseo-cmp__tabs [role=tabpanel]');
-            return tabs.length===5 && tabs.filter(t=>t.tabIndex===0).length===1 && tabs.every(t=>t.getAttribute('aria-controls')) && !!(panel && panel.getAttribute('aria-labelledby')); })()""")
-        check(aria, 'tablist, tabs and tabpanel roles; one tab in the tab order')
-
-        # Keyboard: arrow keys and End move between tabs.
+        ARIA = """(() => { const sel=document.querySelector('.mwseo-cmp__tabs [role=tab][aria-selected=true]'); const panel=document.querySelector('.mwseo-cmp__tabs [role=tabpanel]');
+            const tabs=[...document.querySelectorAll('.mwseo-cmp__tabs [role=tablist] [role=tab]')];
+            return !!sel && !!panel && sel.getAttribute('aria-controls')===panel.id && panel.getAttribute('aria-labelledby')===sel.id
+              && tabs.filter(t=>t.tabIndex===0).length===1 && sel.tabIndex===0 ? sel.textContent : 'broken'; })()"""
         await tab(page, 'Focus').click()
+        check(await page.evaluate(ARIA) == 'Focus', 'selected tab and its panel reference each other; one tab stop')
         await page.keyboard.press('ArrowRight')
-        check(await page.evaluate("document.activeElement.textContent") == 'Headings', 'ArrowRight moves to the next tab')
+        await page.wait_for_timeout(200)
+        check(await page.evaluate("document.activeElement.textContent") == 'Headings' and await page.evaluate(ARIA) == 'Headings', 'ArrowRight moves to Headings and shows its panel')
+        check(await page.locator('.mwseo-cmp__headings').count() == 1, 'the Headings panel content is shown')
         await page.keyboard.press('End')
-        check(await page.evaluate("document.activeElement.textContent") == 'Advanced', 'End moves to the last tab')
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(ARIA) == 'Advanced', 'End moves to Advanced and shows its panel')
 
-        # Switching tabs: no layout shift, unsaved input kept, post not dirty, preference saved.
+        # Unsaved input survives every tab switch; the tabs never move (checked at every step, x and y).
         await tab(page, 'Focus').click()
-        before = await page.evaluate("[...document.querySelectorAll('.mwseo-cmp__tabs [role=tab]')].map(t=>Math.round(t.getBoundingClientRect().left)).join()")
+        start = await tab_boxes(page)
         await page.fill('#mwseo_related_0', 'Sinner final')
-        dirty_with_input = await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()")
-        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
-        await page.wait_for_timeout(2500)
+        check(await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'typing in a field is an unsaved edit (control)')
+        moved = []
         for name in TABS[1:] + ['Focus']:
             await tab(page, name).click()
             await page.wait_for_timeout(250)
+            if await tab_boxes(page) != start:
+                moved.append(name)
             await shot(page, 'tab-' + name.lower())
-        after = await page.evaluate("[...document.querySelectorAll('.mwseo-cmp__tabs [role=tab]')].map(t=>Math.round(t.getBoundingClientRect().left)).join()")
-        check(before == after, 'tabs do not move when the active tab changes')
-        check(dirty_with_input, 'typing in a field is an edit of the post (control)')
-        check(await page.input_value('#mwseo_related_0') == 'Sinner final', 'input survives switching through all tabs')
+        check(not moved, 'the tabs keep their place on every switch' + (': moved at ' + ', '.join(moved) if moved else ''))
+        check(await page.input_value('#mwseo_related_0') == 'Sinner final' and await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'unsaved input survives switching through all tabs (still unsaved)')
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        for name in TABS:
+            await tab(page, name).click()
+            await page.wait_for_timeout(150)
         check(not await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'switching tabs does not mark the saved post as changed')
         await tab(page, 'Snippet').click()
         await page.wait_for_timeout(300)
         check(await page.evaluate("wp.data.select('core/preferences').get('mwseo','companionTab')") == 'snippet', 'the chosen tab is saved as a preference')
 
-        # Field checks sit under their field; the Checks tab has the text checks.
-        check(await page.locator('#mwseo_title').count() == 1 and await page.locator('.mwseo-cmp__checks--field').count() >= 1, 'Snippet tab: title field with its own check under it')
-        check(await page.locator('.mwseo-cmp__snippet-title').inner_text() != '', 'Snippet tab: the preview shows a title')
+        # Field checks directly under their field; text checks only in Checks.
+        under = await page.evaluate("""(() => { const f=document.getElementById('mwseo_title'); const box=f && f.closest('.components-base-control');
+            const next=box && box.nextElementSibling; return next && next.matches('.mwseo-cmp__checks--field') ? next.textContent : ''; })()""")
+        check('SEO title' in under, 'the SEO title check is the element right under the SEO title field')
         await tab(page, 'Checks').click()
         await page.wait_for_timeout(300)
         texts = ' '.join(await page.locator('.mwseo-cmp__checks li').all_inner_texts())
         check('SEO title' not in texts and 'meta description' not in texts and 'body text' in texts, 'Checks tab: text checks only')
 
-        # "Go to" opens the right tab and focuses the field; only on request.
+        # Go to: opens the right tab and focuses the field.
         await page.locator('.mwseo-cmp__go', has_text='Related keyphrases').first.click()
         await page.wait_for_timeout(600)
-        check(await page.evaluate("document.activeElement.id") == 'mwseo_related_0', 'Go to: Related keyphrases opens Focus and focuses the field')
+        check(await page.evaluate("document.activeElement.id") == 'mwseo_related_0' and await page.evaluate(ARIA) == 'Focus', 'Go to: Related keyphrases opens Focus and focuses the field')
 
-        # Low stimulus: no red, no counters on the icon, nothing changes while typing.
-        reds = await page.evaluate("""(() => { const out=[]; document.querySelectorAll('.mwseo-cmp, .mwseo-cmp *').forEach(e=>{const c=getComputedStyle(e);
-            [c.color,c.backgroundColor,c.borderTopColor].forEach(v=>{const m=v.match(/rgba?\\((\\d+), (\\d+), (\\d+)/); if(m && +m[1]>180 && +m[2]<90 && +m[3]<90) out.push(e.className+' '+v);});}); return out; })()""")
-        check(not reds, 'no red in the sidebar' + (': ' + '; '.join(reds[:3]) if reds else ''))
-        check(await page.locator('button[aria-label="Manny Wenas SEO"] .components-badge, button[aria-label="Manny Wenas SEO"] [class*="count"]').count() == 0, 'no badge or count on the toolbar icon')
-        score_before = await page.locator('.mwseo-cmp__ring').inner_text()
-        await tab(page, 'Focus').click()
-        await page.fill('#mwseo_focus', 'Sinner')
-        await page.wait_for_timeout(1000)
-        check(await page.locator('.mwseo-cmp__ring').inner_text() == score_before, 'the score waits for a pause in typing (unchanged after 1 s)')
-        await page.wait_for_timeout(3500)
-        await page.fill('#mwseo_focus', 'Alcaraz Australian Open final')
-        await page.wait_for_timeout(3000)
-
-        # Distraction-free mode: Manny shows nothing.
-        await page.evaluate("wp.data.dispatch('core/preferences').set('core','distractionFree',true); wp.data.dispatch('core/preferences').set('core/edit-post','distractionFree',true)")
-        await page.wait_for_timeout(800)
-        check(await page.locator('.mwseo-cmp').count() == 0, 'distraction-free mode: Manny shows nothing')
-        await page.evaluate("wp.data.dispatch('core/preferences').set('core','distractionFree',false); wp.data.dispatch('core/preferences').set('core/edit-post','distractionFree',false)")
-        await page.wait_for_timeout(500)
+        # The snippet preview equals what the site prints, also from unsaved values.
+        await tab(page, 'Snippet').click()
+        await page.fill('#mwseo_title', '%%title%% (final report) %%sep%% %%sitename%%')
+        await page.fill('#mwseo_desc', '')
+        await page.wait_for_timeout(PAUSE + 2500)
+        pv_title = (await page.locator('.mwseo-cmp__snippet-title').inner_text()).strip()
+        pv_desc = (await page.locator('.mwseo-cmp__snippet-desc').inner_text()).strip()
+        check('(final report)' in pv_title and '%%' not in pv_title, 'preview follows the unsaved SEO title, variables filled: ' + pv_title)
         await page.evaluate("wp.data.dispatch('core/editor').savePost()")
-        await page.wait_for_timeout(1500)
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        front = await ctx.new_page()
+        await front.goto(f'{BASE}/?p={POST}&preview=true')
+        real_title = await front.evaluate('document.title')
+        real_desc = await front.evaluate("(document.querySelector('meta[name=description]')||{}).content || ''")
+        await front.close()
+        check(pv_title == real_title.strip(), f'preview title equals the printed <title> ({real_title!r})')
+        check(pv_desc == real_desc.strip(), f'preview description equals the printed meta description ({real_desc[:50]!r}…)')
 
-        # Reload: the saved tab comes back (not the default); an unknown value falls back to Focus.
+        # Low stimulus: no red anywhere (all tabs, pseudo-elements included), no badge, quiet while typing.
+        RED = """(() => { const out=[]; const red=v=>{const m=(v||'').match(/rgba?\\((\\d+), (\\d+), (\\d+)/); return m && +m[1]>180 && +m[2]<90 && +m[3]<90;};
+            document.querySelectorAll('.mwseo-cmp, .mwseo-cmp *').forEach(e=>{[null,'::before','::after'].forEach(ps=>{const c=getComputedStyle(e,ps);
+              [c.color,c.backgroundColor,c.borderTopColor].forEach(v=>{ if(red(v)) out.push((e.className||e.tagName)+(ps||'')+' '+v); });});}); return out; })()"""
+        reds = []
+        for name in TABS:
+            await tab(page, name).click()
+            await page.wait_for_timeout(200)
+            reds += await page.evaluate(RED)
+        check(not reds, 'no red in any tab, pseudo-elements included' + (': ' + '; '.join(reds[:3]) if reds else ''))
+        check(await page.locator('button[aria-label="Manny Wenas SEO"] .components-badge, button[aria-label="Manny Wenas SEO"] [class*="count"]').count() == 0, 'no badge or count on the toolbar icon')
+        await tab(page, 'Focus').click()
+        score_before = await page.locator('.mwseo-cmp__head').inner_text()
+        tabs_before = await tab_boxes(page)
+        await page.fill('#mwseo_focus', 'rankings')
+        await page.wait_for_timeout(1000)
+        check(await page.locator('.mwseo-cmp__head').inner_text() == score_before and await tab_boxes(page) == tabs_before, 'nothing in the overview changes 1 s into typing')
+        await page.wait_for_timeout(PAUSE + 2500)
+        check(await page.locator('.mwseo-cmp__head').inner_text() != score_before, 'after the pause the score does update (control)')
+        check(await tab_boxes(page) == tabs_before, 'a new result does not move the tabs')
+        await page.fill('#mwseo_focus', 'Alcaraz Australian Open final')
+
+        # Distraction-free mode through WordPress's own toggle, whichever this version has.
+        toggled = await page.evaluate("""(() => { const ed=wp.data.dispatch('core/editor'), ep=wp.data.dispatch('core/edit-post');
+            if (ed && ed.toggleDistractionFree) { ed.toggleDistractionFree(); return 'core/editor'; }
+            if (ep && ep.toggleFeature) { ep.toggleFeature('distractionFree'); return 'core/edit-post'; } return ''; })()""")
+        await page.wait_for_timeout(800)
+        check(toggled != '' and await page.locator('.mwseo-cmp').count() == 0, f'distraction-free mode ({toggled}): Manny shows nothing')
+        await page.evaluate("""(() => { const ed=wp.data.dispatch('core/editor'), ep=wp.data.dispatch('core/edit-post');
+            if (ed && ed.toggleDistractionFree) { ed.toggleDistractionFree(); } else { ep.toggleFeature('distractionFree'); } })()""")
+        await page.wait_for_timeout(800)
+        await open_sidebar(page)
+
+        await ctx.close()
+
+        # Sticky overview, on a screen where the Checks tab scrolls: it stays fully visible below
+        # WordPress's own sticky sidebar header, and keyboard focus is never hidden under either of them
+        # (Shift+Tab from the bottom up through every Go to link).
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 760})
+        page = await ctx.new_page()
+        await login(page)
+        await load_editor(page)
+        await open_sidebar(page)
+        await tab(page, 'Checks').click()
+        await page.wait_for_timeout(300)
+        scrolls = await page.evaluate("(() => { const a=document.querySelector('.interface-complementary-area'); a.scrollTop=99999; return a.scrollTop; })()")
+        await page.wait_for_timeout(200)
+        check(scrolls > 50, f'the Checks tab scrolls on this screen ({scrolls} px, control)')
+        ring_shown = await page.evaluate("""(() => { const r=document.querySelector('.mwseo-cmp__ring').getBoundingClientRect();
+            const hit=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return !!hit && !!hit.closest('.mwseo-cmp__ring'); })()""")
+        check(ring_shown, 'scrolled down: the score is still visible, not under the WordPress header')
+        links = await page.locator('.mwseo-cmp__go').count()
+        await page.locator('.mwseo-cmp__go').nth(links - 1).focus()
+        hidden_at = []
+        for _ in range(links - 1):
+            await page.keyboard.press('Shift+Tab')
+            await page.wait_for_timeout(120)
+            state = await page.evaluate(FOCUS_VISIBLE)
+            if state != 'ok':
+                hidden_at.append(state)
+        check(not hidden_at, f'Shift+Tab through {links} Go to links: focus never covered' + (': ' + '; '.join(hidden_at[:2]) if hidden_at else ''))
+        await ctx.close()
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 900})
+        page = await ctx.new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        await login(page)
+        await load_editor(page)
+        await open_sidebar(page)
+
+        # The tab is kept on the server: a new browser session shows it again; unknown values fall back.
         await tab(page, 'Advanced').click()
-        await page.wait_for_timeout(2500)  # The preference is saved to the user, debounced.
-        await open_editor(page)
-        selected = await page.locator('.mwseo-cmp__tabs [aria-selected="true"]').inner_text()
-        check(selected.strip() == 'Advanced', 'after reload the last chosen tab (Advanced) is shown again')
+        await page.wait_for_timeout(PAUSE + 1000)
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_timeout(2000)
+        check(not errors, 'no script errors' + (': ' + ' | '.join(errors[:3]) if errors else ''))
+        await ctx.close()
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 900})
+        page = await ctx.new_page()
+        await login(page)
+        await load_editor(page)
+        await open_sidebar(page)
+        check((await page.locator('.mwseo-cmp__tabs [aria-selected="true"]').inner_text()).strip() == 'Advanced', 'a new browser session shows the last chosen tab (Advanced) again')
         await page.evaluate("wp.data.dispatch('core/preferences').set('mwseo','companionTab','nonsense')")
         await page.wait_for_timeout(1500)
-        await open_editor(page)
+        await load_editor(page)
+        await open_sidebar(page)
         check((await page.locator('.mwseo-cmp__tabs [aria-selected="true"]').inner_text()).strip() == 'Focus', 'an unknown saved tab falls back to Focus')
-        check(not errors, 'no script errors' + (': ' + ' | '.join(errors[:3]) if errors else ''))
-        await page.close()
 
-        # 600 px high: the overview scrolls along; a focused field stays in view.
-        page = await browser.new_page(viewport={'width': 1280, 'height': 600})
+        # Go to: Headings with no headings: focus lands on the "no headings yet" line.
+        await load_editor(page, PLAIN)
+        await open_sidebar(page)
+        await tab(page, 'Checks').click()
+        await page.wait_for_timeout(300)
+        await page.locator('.mwseo-cmp__go', has_text='Headings').first.click()
+        await page.wait_for_timeout(600)
+        check(await page.evaluate("document.activeElement.className") == 'mwseo-cmp__empty' and await page.evaluate(ARIA) == 'Headings', 'Go to: Headings without headings focuses the "no headings yet" line')
+        await ctx.close()
+
+        # 600 px high: the overview scrolls along; a focused field stays in view and uncovered.
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 600})
+        page = await ctx.new_page()
         await login(page)
-        await open_editor(page)
+        await load_editor(page)
+        await open_sidebar(page)
         check(await page.evaluate("getComputedStyle(document.querySelector('.mwseo-cmp__overview')).position") == 'static', '600 px: overview is not sticky')
         await tab(page, 'Snippet').click()
         await page.focus('#mwseo_desc')
         await page.wait_for_timeout(300)
-        check(await page.evaluate("(() => { const r=document.activeElement.getBoundingClientRect(); return r.top>=0 && r.bottom<=innerHeight; })()"), '600 px: the focused description field is fully visible')
-        await page.close()
+        check(await page.evaluate(FOCUS_VISIBLE) == 'ok', '600 px: the focused description field is in view and uncovered (' + await page.evaluate(FOCUS_VISIBLE) + ')')
+        await ctx.close()
 
-        # 200% zoom: keyboard focus stays visible.
+        # 200% zoom. Chrome's page zoom doubles the device pixel ratio and halves the CSS width, which is
+        # what this context does (640 x 450 CSS px at ratio 2 is a 1280 x 900 window at 200%).
         ctx = await browser.new_context(viewport={'width': 640, 'height': 450}, device_scale_factor=2)
         page = await ctx.new_page()
         await login(page)
-        await open_editor(page)
+        await load_editor(page)
+        await open_sidebar(page)
+        await tab(page, 'Focus').click()
         await tab(page, 'Focus').focus()
         await page.keyboard.press('Tab')
+        if await page.evaluate("document.activeElement.getAttribute('role')") == 'tabpanel':
+            await page.keyboard.press('Tab')
         await page.wait_for_timeout(300)
-        check(await page.evaluate("(() => { const e=document.activeElement; const r=e.getBoundingClientRect(); const c=getComputedStyle(e); return r.top>=0 && r.bottom<=innerHeight && (c.outlineStyle!=='none' || c.boxShadow!=='none'); })()"), '200% zoom: the next field after the tabs is visible and shows focus')
+        check(await page.evaluate("document.activeElement.id") == 'mwseo_focus', '200% zoom: Tab from the tab list reaches the keyphrase field')
+        check(await page.evaluate(FOCUS_VISIBLE) == 'ok' and await page.evaluate("(()=>{const c=getComputedStyle(document.activeElement); return c.outlineStyle!=='none' || c.boxShadow!=='none';})()"), '200% zoom: the keyphrase field is visible, uncovered and shows focus')
         await browser.close()
     print(f'{checks} checks, {len(failures)} failures', flush=True)
     sys.exit(1 if failures else 0)

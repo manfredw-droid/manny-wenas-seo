@@ -198,29 +198,89 @@ class MWSEO_Head {
 	 */
 	public static function title( $title ) {
 		if ( is_singular() ) {
-			$id     = get_queried_object_id();
-			$custom = MWSEO_Meta::get( $id, 'title' );
-			if ( $custom ) {
-				// A legacy (Yoast / Rank Math) title is only used when it resolves completely. Our own
-				// _mwseo_title row, even an empty one, is never second-guessed. A legacy template that
-				// still holds variables falls back to the default title format, which can replace
-				// custom wording that was stored in that legacy title.
-				$legacy = ! metadata_exists( 'post', $id, '_mwseo_title' );
-				if ( ! $legacy || ! self::has_unresolved_vars( $custom ) ) {
-					return self::replace_vars( $custom, self::post_title( $id ) );
-				}
-			}
-			// A static front page is the homepage, not a post: "Homepage - Site" says nothing.
-			if ( self::is_static_front_page( $id ) ) {
-				return self::home_title();
-			}
-			return self::replace_vars( MWSEO_Options::get( 'title_template' ), self::post_title( $id ) );
+			return self::title_for_post( get_queried_object_id() );
 		}
 		$archive = self::archive_title();
 		if ( '' !== $archive ) {
 			return self::replace_vars( MWSEO_Options::get( 'title_template' ), $archive );
 		}
 		return $title;
+	}
+
+	/**
+	 * The document title Manny prints for one post.
+	 *
+	 * @param int|WP_Post $post Post ID or object (an object may carry unsaved values; see preview()).
+	 * @return string
+	 */
+	public static function title_for_post( $post ) {
+		$post   = get_post( $post );
+		$id     = $post ? (int) $post->ID : 0;
+		$custom = MWSEO_Meta::get( $id, 'title' );
+		if ( $custom ) {
+			// A legacy (Yoast / Rank Math) title is only used when it resolves completely. Our own
+			// _mwseo_title row, even an empty one, is never second-guessed. A legacy template that
+			// still holds variables falls back to the default title format, which can replace
+			// custom wording that was stored in that legacy title.
+			$legacy = ! metadata_exists( 'post', $id, '_mwseo_title' );
+			if ( ! $legacy || ! self::has_unresolved_vars( $custom ) ) {
+				return self::replace_vars( $custom, self::post_title( $post ) );
+			}
+		}
+		// A static front page is the homepage, not a post: "Homepage - Site" says nothing.
+		if ( self::is_static_front_page( $id ) ) {
+			return self::home_title();
+		}
+		return self::replace_vars( MWSEO_Options::get( 'title_template' ), self::post_title( $post ) );
+	}
+
+	/**
+	 * Title and meta description as Manny would print them for a post with unsaved editor values.
+	 *
+	 * Runs the same code as the frontend (title_for_post(), description_for_post()) on a copy of the
+	 * post, so the editor preview cannot drift from the real tags. Nothing is written.
+	 *
+	 * @param int   $post_id Post ID.
+	 * @param array $edits   Unsaved values: post_title, post_excerpt, post_content, post_name,
+	 *                       post_password, and 'meta' => [ 'title' => …, 'desc' => … ] for fields the
+	 *                       writer changed (an unchanged field is read from the database as stored).
+	 * @return array{title: string, desc: string}|null
+	 */
+	public static function preview( $post_id, array $edits ) {
+		$saved = get_post( $post_id );
+		if ( ! $saved ) {
+			return null;
+		}
+		$post = clone $saved;
+		foreach ( array( 'post_title', 'post_excerpt', 'post_content', 'post_name', 'post_password' ) as $field ) {
+			if ( isset( $edits[ $field ] ) && is_string( $edits[ $field ] ) ) {
+				$post->$field = $edits[ $field ];
+			}
+		}
+		$override = array();
+		foreach ( array( 'title', 'desc' ) as $key ) {
+			if ( isset( $edits['meta'] ) && is_array( $edits['meta'] ) && array_key_exists( $key, $edits['meta'] ) && is_string( $edits['meta'][ $key ] ) ) {
+				$override[ '_mwseo_' . $key ] = $edits['meta'][ $key ];
+			}
+		}
+		// An edited field reads as a stored row with that value, as it will be once saved.
+		$filter = static function ( $value, $object_id, $meta_key ) use ( $post_id, $override ) {
+			if ( (int) $object_id === (int) $post_id && array_key_exists( (string) $meta_key, $override ) ) {
+				return array( $override[ $meta_key ] );
+			}
+			return $value;
+		};
+		add_filter( 'get_post_metadata', $filter, 1, 3 );
+		try {
+			// The tags hold HTML entities (WordPress texturizes titles); a browser shows them as characters,
+			// so the preview, which the editor shows as text, gets the characters.
+			return array(
+				'title' => html_entity_decode( self::title_for_post( $post ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'desc'  => html_entity_decode( self::description_for_post( $post ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+			);
+		} finally {
+			remove_filter( 'get_post_metadata', $filter, 1 );
+		}
 	}
 
 	/**
@@ -272,7 +332,7 @@ class MWSEO_Head {
 	 * @param int $id Post ID.
 	 * @return bool
 	 */
-	public static function is_static_front_page( $id ) {
+	private static function is_static_front_page( $id ) {
 		return 'page' === get_option( 'show_on_front' ) && $id && (int) get_option( 'page_on_front' ) === (int) $id;
 	}
 
@@ -281,7 +341,7 @@ class MWSEO_Head {
 	 *
 	 * @return string
 	 */
-	public static function home_title() {
+	private static function home_title() {
 		$tagline = trim( wp_strip_all_tags( (string) get_bloginfo( 'description' ) ) );
 		return self::replace_vars( '' === $tagline ? '%%sitename%%' : '%%sitename%% %%sep%% %%tagline%%', '' );
 	}
@@ -331,23 +391,23 @@ class MWSEO_Head {
 	/**
 	 * Meta description for a post: explicit, else excerpt, else trimmed content.
 	 *
-	 * @param int $id Post ID.
+	 * @param int|WP_Post $id Post ID or object (an object may carry unsaved values; see preview()).
 	 * @return string
 	 */
 	public static function description_for_post( $id ) {
-		$desc = MWSEO_Meta::get( $id, 'desc' );
+		$post = get_post( $id );
+		$desc = MWSEO_Meta::get( $post ? (int) $post->ID : (int) $id, 'desc' );
 		if ( ! $desc ) {
 			// Public descriptions must not depend on a visitor's password cookie.
-			$post = get_post( $id );
 			if ( $post && '' !== (string) $post->post_password ) {
 				return '';
 			}
-			if ( has_excerpt( $id ) ) {
-				$desc = get_the_excerpt( $id );
+			if ( has_excerpt( $post ) ) {
+				$desc = get_the_excerpt( $post );
 			} else {
 				// Keep a space between blocks and after line breaks, so words from adjacent
 				// paragraphs, headings, table cells or lines split with <br> do not fuse.
-				$content = preg_replace( '#<br\s*/?>|</(p|h[1-6]|li|div|blockquote|figcaption|td|th|dt|dd|pre)>#i', '$0 ', (string) get_post_field( 'post_content', $id ) );
+				$content = preg_replace( '#<br\s*/?>|</(p|h[1-6]|li|div|blockquote|figcaption|td|th|dt|dd|pre)>#i', '$0 ', (string) get_post_field( 'post_content', $post ) );
 				$desc    = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 28, '…' );
 			}
 		}

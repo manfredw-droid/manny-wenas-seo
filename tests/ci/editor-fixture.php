@@ -3,7 +3,7 @@
  * CI helper: a post to open in the block editor, and the admin password from MWSEO_CI_ADMIN_PASSWORD.
  *
  * Usage: MWSEO_PREFIX=... MWSEO_CI_ADMIN_PASSWORD=... php tests/ci/editor-fixture.php /path/to/wordpress
- * Prints the post ID. Throwaway CI sites only.
+ * Prints two post IDs: one with headings, one without. Throwaway CI sites only.
  */
 if ( 'cli' !== PHP_SAPI || empty( $argv[1] ) || '' === (string) getenv( 'MWSEO_CI_ADMIN_PASSWORD' ) ) {
 	fwrite( STDERR, "Usage: MWSEO_CI_ADMIN_PASSWORD=... php tests/ci/editor-fixture.php /path/to/wordpress\n" );
@@ -43,4 +43,14 @@ update_user_meta(
 		'_modified'      => gmdate( 'c' ),
 	)
 );
-echo (int) $mwseo_ci_id;
+// A second post without headings, for Go to: Headings when there is nothing to go to.
+$mwseo_ci_plain = wp_insert_post(
+	array(
+		'post_title'   => 'A post without subheadings',
+		'post_content' => '<!-- wp:paragraph --><p>Only one paragraph, and no subheadings at all in this post.</p><!-- /wp:paragraph -->',
+		'post_status'  => 'draft',
+		'post_author'  => 1,
+	)
+);
+update_post_meta( $mwseo_ci_plain, '_mwseo_focus', 'subheadings' );
+echo (int) $mwseo_ci_id . ' ' . (int) $mwseo_ci_plain;
