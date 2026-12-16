@@ -1,0 +1,11 @@
+# Not shipped in the plugin zip (used by CI to build the WordPress.org package).
+.git
+.github
+.distignore
+.gitignore
+tests
+docs
+AMENDMENTS.md
+COMPANION-PROTOTYPE.md
+PHILOSOPHY.md
+PROCESS-AMENDMENTS.md

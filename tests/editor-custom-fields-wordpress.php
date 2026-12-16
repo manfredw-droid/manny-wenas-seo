@@ -29,6 +29,14 @@ $server   = rest_get_server();
 $checks   = 0;
 $failures = 0;
 $fixtures = array();
+/**
+ * Inline scripts after wp-notices. get_data() returns false when there are none, and
+ * (array) false is array( false ): one phantom entry that shifted the comparison.
+ */
+function mwseo_ci_inline_after() {
+	$data = wp_scripts()->get_data( 'wp-notices', 'after' );
+	return false === $data ? array() : (array) $data;
+}
 function check_custom_fields( $ok, $label ) {
 	global $checks, $failures;
 	++$checks;
@@ -63,7 +71,7 @@ foreach ( array( 'equinox_no_meta' => 'equinox_no_meta', 'post' => 'posts', 'pag
 	$screen = get_current_screen();
 	$screen->is_block_editor( true );
 	$GLOBALS['post'] = get_post( $fixture_id );
-	$inline_before = (array) wp_scripts()->get_data( 'wp-notices', 'after' );
+	$inline_before = mwseo_ci_inline_after();
 	MWSEO_Companion::block_assets();
 	MWSEO_Metabox::block_editor_notice();
 	check_custom_fields( $has_fields === wp_script_is( 'mwseo-companion-core', 'enqueued' ) &&
@@ -74,7 +82,7 @@ foreach ( array( 'equinox_no_meta' => 'equinox_no_meta', 'post' => 'posts', 'pag
 	MWSEO_Metabox::editor_notice();
 	$notice = ob_get_clean();
 	check_custom_fields( '' === $notice, $type . ': no duplicate hidden PHP notice in Gutenberg' );
-	$inline_after = (array) wp_scripts()->get_data( 'wp-notices', 'after' );
+	$inline_after = mwseo_ci_inline_after();
 	$inline_notice = implode( "\n", array_slice( $inline_after, count( $inline_before ) ) );
 	check_custom_fields( $has_fields ? '' === $inline_notice :
 		wp_script_is( 'wp-notices', 'enqueued' ) &&
@@ -89,7 +97,7 @@ foreach ( array( 'equinox_no_meta' => 'equinox_no_meta', 'post' => 'posts', 'pag
 	check_custom_fields( false !== strpos( $classic_notice, $has_fields ? 'requires the block editor' : 'does not support custom-fields' ),
 		$type . ': Classic retains the PHP explanation' );
 	MWSEO_Metabox::block_editor_notice();
-	check_custom_fields( $inline_after === (array) wp_scripts()->get_data( 'wp-notices', 'after' ),
+	check_custom_fields( $inline_after === mwseo_ci_inline_after(),
 		$type . ': Classic does not receive native notice code' );
 	check_custom_fields( get_post_meta( $fixture_id ) === $before &&
 		'Existing SEO description.' === MWSEO_Head::description_for_post( $fixture_id ),
