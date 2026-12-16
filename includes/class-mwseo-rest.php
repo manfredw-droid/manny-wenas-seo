@@ -94,6 +94,7 @@ class MWSEO_Rest {
 			}
 		} catch ( Throwable $error ) {
 			// Content is already saved. Do not invent a zero, undo the save or leak content.
+			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- deliberate: one line with the post ID only, so a failed score refresh is diagnosable.
 			error_log( 'Manny Wenas SEO: REST score snapshot refresh failed for post ' . (int) $post->ID . '.' );
 		}
 	}
