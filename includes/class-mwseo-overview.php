@@ -262,7 +262,7 @@ class MWSEO_Overview {
 	public static function query( array $args ) {
 		global $wpdb;
 		$where = self::where_sql( $args );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the WHERE clause was prepared above. The count and the page must come from the database (they depend on post meta and filters), and an admin overview has to show the state right after a save, so nothing is cached.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the WHERE clause was prepared above: where_sql() passes every value through $wpdb->prepare(). The count and the page must come from the database (they depend on post meta and filters), and an admin overview has to show the state right after a save, so nothing is cached.
 		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE {$where}" );
 		// A page number past the end falls back to the last page, so the count runs once.
 		$pages  = max( 1, (int) ceil( $total / $args['per_page'] ) );
