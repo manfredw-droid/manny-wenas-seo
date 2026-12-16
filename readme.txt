@@ -23,6 +23,7 @@ In the WordPress block editor, you can:
 * Add one focus keyphrase and up to two related keyphrases.
 * Review checks for the SEO title, meta description, opening text, headings and URL slug.
 * Set an SEO title, meta description and indexing options.
+* Mark your central articles as Hive content (also known as cornerstone or pillar content).
 * Preview and review your SEO information before saving the post.
 * Optionally connect Google Search Console to see queries associated with a post.
 
@@ -49,6 +50,10 @@ No. Choose a phrase that describes the post, and use it naturally where it helps
 = Can I try it alongside Yoast SEO or Rank Math? =
 
 Yes. While either plugin is active, Manny Wenas SEO defers its frontend SEO output. Check your settings and imported data before switching SEO plugins.
+
+= What is Hive content? =
+
+Hive content (also known as cornerstone or pillar content) is how you mark the central articles of your site. Hive content is listed first in llms.txt and has its own column and filter on the Posts and Pages lists. Posts marked as cornerstone content in Yoast SEO or as pillar content in Rank Math count as Hive content. Marking a post changes nothing in its text, and Manny Wenas SEO does not add or check links.
 
 = Does it work in the Classic Editor? =
 

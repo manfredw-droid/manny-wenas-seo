@@ -92,7 +92,7 @@ class MWSEO_Metabox {
 	 * @return array
 	 */
 	public static function cornerstone_column( $cols ) {
-		$cols['mwseo_cornerstone'] = __( 'Cornerstone', 'manny-wenas-seo' );
+		$cols['mwseo_cornerstone'] = __( 'Hive', 'manny-wenas-seo' );
 		return $cols;
 	}
 
@@ -107,9 +107,9 @@ class MWSEO_Metabox {
 			return;
 		}
 		if ( MWSEO_Meta::get( $post_id, 'cornerstone' ) ) {
-			echo '<span class="dashicons dashicons-star-filled" aria-hidden="true"></span> ' . esc_html__( 'Cornerstone', 'manny-wenas-seo' );
+			echo '<span class="dashicons dashicons-star-filled" aria-hidden="true"></span> ' . esc_html__( 'Hive', 'manny-wenas-seo' );
 		} else {
-			echo '<span aria-hidden="true">&ndash;</span><span class="screen-reader-text">' . esc_html__( 'Not cornerstone content', 'manny-wenas-seo' ) . '</span>';
+			echo '<span aria-hidden="true">&ndash;</span><span class="screen-reader-text">' . esc_html__( 'Not Hive content', 'manny-wenas-seo' ) . '</span>';
 		}
 	}
 
@@ -133,10 +133,10 @@ class MWSEO_Metabox {
 		if ( 'top' !== $which || ! in_array( $post_type, (array) MWSEO_Options::get( 'post_types' ), true ) ) {
 			return;
 		}
-		echo '<label class="screen-reader-text" for="mwseo-cornerstone-filter">' . esc_html__( 'Filter by cornerstone content', 'manny-wenas-seo' ) . '</label>';
+		echo '<label class="screen-reader-text" for="mwseo-cornerstone-filter">' . esc_html__( 'Filter by Hive content', 'manny-wenas-seo' ) . '</label>';
 		echo '<select name="mwseo_cornerstone" id="mwseo-cornerstone-filter">';
 		echo '<option value="">' . esc_html__( 'All content', 'manny-wenas-seo' ) . '</option>';
-		echo '<option value="1"' . selected( self::cornerstone_filter_active(), true, false ) . '>' . esc_html__( 'Only cornerstone', 'manny-wenas-seo' ) . '</option>';
+		echo '<option value="1"' . selected( self::cornerstone_filter_active(), true, false ) . '>' . esc_html__( 'Only Hive content', 'manny-wenas-seo' ) . '</option>';
 		echo '</select>';
 	}
 

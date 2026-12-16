@@ -87,14 +87,14 @@ cs_check( false !== has_filter( 'manage_page_posts_columns', array( 'MWSEO_Metab
 cs_check( false === has_filter( 'manage_mwseo_other_posts_columns', array( 'MWSEO_Metabox', 'cornerstone_column' ) ), 'no column for a post type that is not configured' );
 foreach ( array( 'post', 'page' ) as $type ) {
 	$cols = apply_filters( "manage_{$type}_posts_columns", array( 'cb' => '', 'title' => 'Title' ) );
-	cs_check( isset( $cols['mwseo_cornerstone'] ) && 'Cornerstone' === $cols['mwseo_cornerstone'], "$type header is Cornerstone" );
+	cs_check( isset( $cols['mwseo_cornerstone'] ) && 'Hive' === $cols['mwseo_cornerstone'], "$type header is Hive" );
 }
 foreach ( array( 'own flag' => $own, 'Yoast flag' => $yoast, 'Rank Math flag' => $rankmath, 'draft with own flag' => $draft ) as $label => $id ) {
 	$html = cs_cell( 'post', $id );
-	cs_check( false !== strpos( $html, 'dashicons-star-filled' ) && false !== strpos( $html, 'Cornerstone' ), "post cell marks $label" );
+	cs_check( false !== strpos( $html, 'dashicons-star-filled' ) && false !== strpos( $html, 'Hive' ), "post cell marks $label" );
 }
 $html = cs_cell( 'post', $plain );
-cs_check( false === strpos( $html, 'dashicons-star-filled' ) && false !== strpos( $html, 'Not cornerstone content' ), 'post cell is empty for a plain post, with a screen-reader label' );
+cs_check( false === strpos( $html, 'dashicons-star-filled' ) && false !== strpos( $html, 'Not Hive content' ), 'post cell is empty for a plain post, with a screen-reader label' );
 cs_check( false !== strpos( cs_cell( 'page', $page_cs ), 'dashicons-star-filled' ), 'page cell marks a cornerstone page' );
 cs_check( false === strpos( cs_cell( 'page', $page_pl ), 'dashicons-star-filled' ), 'page cell is empty for a plain page' );
 cs_check( '' === cs_cell( 'post', $own, 'mwseo_score' ) || false === strpos( cs_cell( 'post', $own, 'mwseo_score' ), 'dashicons-star' ), 'other columns are untouched' );
@@ -102,9 +102,9 @@ cs_check( '' === cs_cell( 'post', $own, 'mwseo_score' ) || false === strpos( cs_
 // ---- Filter control ---------------------------------------------------------------------------
 unset( $_GET['mwseo_cornerstone'] );
 $ui = cs_filter_html( 'post' );
-cs_check( false !== strpos( $ui, 'name="mwseo_cornerstone"' ) && false !== strpos( $ui, 'Only cornerstone' ), 'filter control is shown on the Posts list' );
+cs_check( false !== strpos( $ui, 'name="mwseo_cornerstone"' ) && false !== strpos( $ui, 'Only Hive content' ), 'filter control is shown on the Posts list' );
 cs_check( false === strpos( $ui, "selected='selected'" ), 'filter is not preselected without the query argument' );
-cs_check( false !== strpos( cs_filter_html( 'page' ), 'Only cornerstone' ), 'filter control is shown on the Pages list' );
+cs_check( false !== strpos( cs_filter_html( 'page' ), 'Only Hive content' ), 'filter control is shown on the Pages list' );
 cs_check( '' === cs_filter_html( 'post', 'bottom' ), 'filter control only above the table' );
 cs_check( '' === cs_filter_html( 'mwseo_other' ), 'no filter control for a post type that is not configured' );
 $_GET['mwseo_cornerstone'] = '1';
@@ -227,7 +227,8 @@ foreach ( array( 'class-mwseo-scorer.php', 'class-mwseo-analyzer.php' ) as $file
 $strings = new ReflectionMethod( 'MWSEO_Companion', 'strings' );
 $strings->setAccessible( true );
 $labels = $strings->invoke( null );
-cs_check( 0 === strpos( $labels['cornerstone'], 'Cornerstone content' ), 'the editor checkbox is labelled Cornerstone content' );
+cs_check( 'Hive content' === $labels['cornerstone'], 'the editor checkbox is labelled Hive content' );
+cs_check( false !== stripos( $labels['cornerstoneHelp'], 'also known as cornerstone content' ), 'the help text explains Hive content is cornerstone content' );
 cs_check( false === stripos( $labels['cornerstone'], 'anchor' ), 'the editor checkbox no longer says Anchor post' );
 
 // ---- Clean up ---------------------------------------------------------------------------------
