@@ -71,7 +71,8 @@
 .mwseo-cmp textarea:focus-visible { outline-color: #721E97; }
 
 /* 1.2: compact overview on top, tabs below. */
-.mwseo-cmp__overview { position: sticky; top: 0; z-index: 1; background: #fff; border-bottom: 1px solid #E6E0E9; padding-bottom: 8px; }
+/* border-box: the measured offsetHeight is reused as min-height, so padding and border must count in it. */
+.mwseo-cmp__overview { position: sticky; top: 0; z-index: 1; box-sizing: border-box; background: #fff; border-bottom: 1px solid #E6E0E9; padding-bottom: 8px; }
 .mwseo-cmp__overview .mwseo-cmp__sections { margin: 0 16px 4px; font-variant-numeric: tabular-nums; }
 .mwseo-cmp__summary { margin: 0 16px; color: #50575e; }
 .mwseo-cmp__summary .components-button.is-link { height: auto; padding: 0; vertical-align: baseline; }

@@ -357,7 +357,10 @@
 				window.fetch( ajax.url, { method: 'POST', body: body, signal: controller.signal } )
 					.then( function ( response ) { return response.json(); } )
 					.then( function ( response ) {
-						setResult( active && response && response.success && response.data ? { phrase: props.phrase, data: response.data } : null );
+						if ( ! active ) {
+							return; // An older request after cleanup: leave the line alone.
+						}
+						setResult( response && response.success && response.data ? { phrase: props.phrase, data: response.data } : null );
 					} ).catch( function () { if ( active ) { setResult( null ); } } );
 			}, 0 );
 			return function () { active = false; clearTimeout( timer ); controller.abort(); };
@@ -468,11 +471,17 @@
 			if ( header ) {
 				observer.observe( header );
 			}
-			window.addEventListener( 'resize', update );
+			// A new window size (or zoom) starts over: the reserved height belongs to the old layout.
+			function resized() {
+				tallest = 0;
+				update();
+			}
+			window.addEventListener( 'resize', resized );
 			update();
 			return function () {
 				observer.disconnect();
-				window.removeEventListener( 'resize', update );
+				window.removeEventListener( 'resize', resized );
+				node.style.minHeight = '';
 				area.style.scrollPaddingTop = '';
 			};
 		}, [ hidden ] );
