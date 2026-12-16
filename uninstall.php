@@ -28,17 +28,19 @@ delete_transient( 'mwseo_rewrite_missing' );
 
 // Only these MD5-suffixed cache names are written by Free's GSC/Trends code.
 // Do not sweep unknown extension keys merely because they share a prefix.
-$cache_options = $wpdb->get_col(
+// WordPress has no API to find options by pattern, and a one-time uninstall has nothing to cache.
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+$mwseo_cache_options = $wpdb->get_col(
 	$wpdb->prepare(
-		"SELECT option_name FROM {$wpdb->options} WHERE option_name REGEXP %s", // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		"SELECT option_name FROM {$wpdb->options} WHERE option_name REGEXP %s",
 		'^_transient_(timeout_)?mwseo_(gsc|trends)_[a-f0-9]{32}$'
 	)
 );
-$cache_names = array_unique( preg_replace( '/^_transient_(?:timeout_)?/', '', $cache_options ) );
-foreach ( $cache_names as $cache_name ) {
-	delete_transient( $cache_name );
+$mwseo_cache_names = array_unique( preg_replace( '/^_transient_(?:timeout_)?/', '', $mwseo_cache_options ) );
+foreach ( $mwseo_cache_names as $mwseo_cache_name ) {
+	delete_transient( $mwseo_cache_name );
 	// Also remove old database values when WordPress uses an external cache.
-	delete_option( '_transient_' . $cache_name );
+	delete_option( '_transient_' . $mwseo_cache_name );
 	// Core only deletes an expiry row when the corresponding value still exists.
-	delete_option( '_transient_timeout_' . $cache_name );
+	delete_option( '_transient_timeout_' . $mwseo_cache_name );
 }

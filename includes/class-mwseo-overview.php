@@ -226,23 +226,27 @@ class MWSEO_Overview {
 		}
 		$statuses = 'any' === $args['post_status'] ? array_keys( self::statuses() ) : array( $args['post_status'] );
 
+		// Every value goes through its own $wpdb->prepare() call with a literal format string; the pieces are
+		// joined afterwards, so no prepare() call ever receives a built-up query.
+		$in = static function ( array $values ) use ( $wpdb ) {
+			$quoted = array();
+			foreach ( $values as $value ) {
+				$quoted[] = $wpdb->prepare( '%s', $value );
+			}
+			return implode( ', ', $quoted );
+		};
 		$where   = array();
-		$where[] = "{$wpdb->posts}.post_type IN ( " . implode( ', ', array_fill( 0, count( $types ), '%s' ) ) . ' )';
-		$params  = $types;
-		$where[] = "{$wpdb->posts}.post_status IN ( " . implode( ', ', array_fill( 0, count( $statuses ), '%s' ) ) . ' )';
-		$params  = array_merge( $params, $statuses );
+		$where[] = "{$wpdb->posts}.post_type IN ( " . $in( $types ) . ' )';
+		$where[] = "{$wpdb->posts}.post_status IN ( " . $in( $statuses ) . ' )';
 		if ( '' !== $args['s'] ) {
 			$like = '%' . $wpdb->esc_like( $args['s'] ) . '%';
 			if ( ctype_digit( $args['s'] ) ) {
-				$where[]  = "( {$wpdb->posts}.ID = %d OR {$wpdb->posts}.post_title LIKE %s )";
-				$params[] = (int) $args['s'];
+				$where[] = $wpdb->prepare( "( {$wpdb->posts}.ID = %d OR {$wpdb->posts}.post_title LIKE %s )", (int) $args['s'], $like );
 			} else {
-				$where[] = "{$wpdb->posts}.post_title LIKE %s";
+				$where[] = $wpdb->prepare( "{$wpdb->posts}.post_title LIKE %s", $like );
 			}
-			$params[] = $like;
 		}
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- table names are fixed; values are placeholders.
-		$sql = $wpdb->prepare( implode( ' AND ', $where ), $params );
+		$sql = implode( ' AND ', $where );
 		foreach ( $args['missing'] as $field ) {
 			$sql .= ' AND NOT ' . self::set_sql( $field, "{$wpdb->posts}.ID" );
 		}
@@ -258,7 +262,7 @@ class MWSEO_Overview {
 	public static function query( array $args ) {
 		global $wpdb;
 		$where = self::where_sql( $args );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the WHERE clause was prepared above. The count and the page must come from the database (they depend on post meta and filters), and an admin overview has to show the state right after a save, so nothing is cached.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- the WHERE clause was prepared above: where_sql() passes every value through $wpdb->prepare(). The count and the page must come from the database (they depend on post meta and filters), and an admin overview has to show the state right after a save, so nothing is cached.
 		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE {$where}" );
 		// A page number past the end falls back to the last page, so the count runs once.
 		$pages  = max( 1, (int) ceil( $total / $args['per_page'] ) );

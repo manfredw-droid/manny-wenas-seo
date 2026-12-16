@@ -2,7 +2,7 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Manny Wenas SEO 1.0.9.8\n"
+"Project-Id-Version: Manny Wenas SEO 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/manny-wenas-seo\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -19,6 +19,7 @@ msgstr ""
 #: includes/class-mwseo-admin.php:121
 #: includes/class-mwseo-admin.php:125
 #: includes/class-mwseo-companion.php:66
+#: includes/class-mwseo-overview.php:323
 #: includes/class-mwseo-settings.php:163
 msgid "Manny Wenas SEO"
 msgstr ""
@@ -60,7 +61,7 @@ msgid "Returns the 0-100 SEO and readability score, written verdict and per-chec
 msgstr ""
 
 #: includes/class-mwseo-abilities.php:73
-#: includes/class-mwseo-abilities.php:139
+#: includes/class-mwseo-abilities.php:141
 msgid "Post not found."
 msgstr ""
 
@@ -80,11 +81,11 @@ msgstr ""
 msgid "Sets the focus keyphrase, up to two related keyphrases, SEO title, meta description and robots flags for a post. Only supplied fields change."
 msgstr ""
 
-#: includes/class-mwseo-abilities.php:168
+#: includes/class-mwseo-abilities.php:170
 msgid "List low-scoring posts"
 msgstr ""
 
-#: includes/class-mwseo-abilities.php:169
+#: includes/class-mwseo-abilities.php:171
 msgid "Lists published posts and pages whose stored SEO score is below a threshold, lowest first."
 msgstr ""
 
@@ -161,7 +162,7 @@ msgid "Tools"
 msgstr ""
 
 #: includes/class-mwseo-admin.php:137
-#: includes/class-mwseo-importer.php:561
+#: includes/class-mwseo-importer.php:573
 msgid "Import"
 msgstr ""
 
@@ -278,17 +279,19 @@ msgid "Analysis"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:73
-#: includes/class-mwseo-importer.php:326
+#: includes/class-mwseo-importer.php:338
 msgid "Focus keyphrase"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:74
-#: includes/class-mwseo-importer.php:324
+#: includes/class-mwseo-importer.php:336
+#: includes/class-mwseo-overview.php:509
 msgid "SEO title"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:75
-#: includes/class-mwseo-importer.php:325
+#: includes/class-mwseo-importer.php:337
+#: includes/class-mwseo-overview.php:510
 msgid "Meta description"
 msgstr ""
 
@@ -375,7 +378,7 @@ msgstr ""
 msgid "Title and description are managed by another SEO plugin."
 msgstr ""
 
-#: includes/class-mwseo-compat.php:71
+#: includes/class-mwseo-compat.php:106
 msgid "Rank Math SEO is active. Manny Wenas SEO is deferring to Rank Math for meta tags, schema and sitemaps."
 msgstr ""
 
@@ -391,217 +394,217 @@ msgstr ""
 msgid "Search Console request failed."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:313
+#: includes/class-mwseo-importer.php:325
 msgid "Would change"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:314
+#: includes/class-mwseo-importer.php:326
 msgid "Changed"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:315
+#: includes/class-mwseo-importer.php:327
 msgid "Already matches"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:316
+#: includes/class-mwseo-importer.php:328
 msgid "Preserved native value"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:317
+#: includes/class-mwseo-importer.php:329
 msgid "Unsupported or unresolved"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:318
+#: includes/class-mwseo-importer.php:330
 msgid "Invalid value"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:319
+#: includes/class-mwseo-importer.php:331
 msgid "Write failed"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:327
+#: includes/class-mwseo-importer.php:339
 msgid "Canonical URL"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:328
+#: includes/class-mwseo-importer.php:340
 msgid "Robots directives"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:329
+#: includes/class-mwseo-importer.php:341
 msgid "OG title"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:330
+#: includes/class-mwseo-importer.php:342
 msgid "OG description"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:331
+#: includes/class-mwseo-importer.php:343
 msgid "OG image URL"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:332
+#: includes/class-mwseo-importer.php:344
 msgid "Twitter title"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:333
+#: includes/class-mwseo-importer.php:345
 msgid "Twitter description"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:334
+#: includes/class-mwseo-importer.php:346
 msgid "Twitter image URL"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:335
+#: includes/class-mwseo-importer.php:347
 msgid "Cornerstone content"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:336
+#: includes/class-mwseo-importer.php:348
 msgid "Schema page type"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:337
+#: includes/class-mwseo-importer.php:349
 msgid "Schema article type"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:338
+#: includes/class-mwseo-importer.php:350
 msgid "Please select a source plugin."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:339
+#: includes/class-mwseo-importer.php:351
 msgid "Please select at least one post type."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:340
+#: includes/class-mwseo-importer.php:352
 msgid "Dry run complete — no data was written."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:341
+#: includes/class-mwseo-importer.php:353
 msgid "Import complete."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:342
+#: includes/class-mwseo-importer.php:354
 msgid "(plugin-specific robots keys)"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:343
+#: includes/class-mwseo-importer.php:355
 msgid "Source field (post meta key)"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:344
+#: includes/class-mwseo-importer.php:356
 msgid "MW SEO field"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:345
+#: includes/class-mwseo-importer.php:357
 msgid "Imported:"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:346
+#: includes/class-mwseo-importer.php:358
 msgid "Skipped (MW SEO data already exists):"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:347
+#: includes/class-mwseo-importer.php:359
 msgid "Unchanged (no source data found):"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:348
+#: includes/class-mwseo-importer.php:360
 msgid "Errors:"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:349
+#: includes/class-mwseo-importer.php:361
 msgid "Uncheck \"Dry run\" and click Run Import to apply changes."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:350
+#: includes/class-mwseo-importer.php:362
 msgid "Click \"Run Import\" to apply these changes."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:351
+#: includes/class-mwseo-importer.php:363
 msgid "No changes would be made with the current selections."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:560
-#: includes/class-mwseo-importer.php:576
+#: includes/class-mwseo-importer.php:572
+#: includes/class-mwseo-importer.php:588
 msgid "Import SEO Data"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:576
+#: includes/class-mwseo-importer.php:588
 msgid "Preview and import supported post SEO data from Yoast SEO or Rank Math."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:581
+#: includes/class-mwseo-importer.php:593
 msgid "Yoast and Rank Math imports support titles with compatible tokens, literal descriptions, primary focus phrases, explicit noindex/nofollow flags and cornerstone flags. Other fields are reported as unsupported. Source metadata must still exist; the source plugin may be inactive. Existing native records are preserved unless you check \"Overwrite\". Historical imports are not repaired. Import from All in One SEO, SEOPress and The SEO Framework is switched off."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:617
+#: includes/class-mwseo-importer.php:629
 msgid "Import from"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:621
+#: includes/class-mwseo-importer.php:633
 msgid "— select a plugin —"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:630
+#: includes/class-mwseo-importer.php:642
 msgid "Post types"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:642
+#: includes/class-mwseo-importer.php:654
 msgid "Options"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:646
+#: includes/class-mwseo-importer.php:658
 msgid "Overwrite existing Manny Wenas SEO data"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:653
+#: includes/class-mwseo-importer.php:665
 msgid "Dry run — preview only, no data written"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:662
+#: includes/class-mwseo-importer.php:674
 msgid "Field map"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:668
+#: includes/class-mwseo-importer.php:680
 msgid "Preview import"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:671
+#: includes/class-mwseo-importer.php:683
 msgid "Run Import"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:673
+#: includes/class-mwseo-importer.php:685
 msgid "Available after a preview."
 msgstr ""
 
-#: includes/class-mwseo-importer.php:678
+#: includes/class-mwseo-importer.php:690
 msgid "Progress"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:684
+#: includes/class-mwseo-importer.php:696
 msgid "Results"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:706
-#: includes/class-mwseo-importer.php:710
-#: includes/class-mwseo-importer.php:711
+#: includes/class-mwseo-importer.php:723
+#: includes/class-mwseo-importer.php:727
+#: includes/class-mwseo-importer.php:728
 msgid "Unsupported — retained at source"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:736
+#: includes/class-mwseo-importer.php:753
 msgid "Insufficient permissions."
 msgstr ""
 
 #. translators: %s: source plugin identifier
-#: includes/class-mwseo-importer.php:750
+#: includes/class-mwseo-importer.php:767
 #, php-format
 msgid "Unknown source plugin: %s"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:753
+#: includes/class-mwseo-importer.php:770
 msgid "Import currently supports Yoast SEO and Rank Math. Support for the other sources is switched off."
 msgstr ""
 
 #: includes/class-mwseo-indexnow.php:153
-#: includes/class-mwseo-notices.php:74
+#: includes/class-mwseo-notices.php:98
 msgid "You do not have permission to do this."
 msgstr ""
 
@@ -642,23 +645,23 @@ msgstr ""
 msgid "Only cornerstone"
 msgstr ""
 
-#: includes/class-mwseo-notices.php:52
+#: includes/class-mwseo-notices.php:72
 msgid "MWSEO: Rewrite rules have been flushed."
 msgstr ""
 
-#: includes/class-mwseo-notices.php:62
+#: includes/class-mwseo-notices.php:86
 msgid "MWSEO: Sitemap rewrite rules were removed by a conflicting plugin."
 msgstr ""
 
-#: includes/class-mwseo-notices.php:63
+#: includes/class-mwseo-notices.php:87
 msgid "Restore sitemap rewrite rules"
 msgstr ""
 
-#: includes/class-mwseo-notices.php:98
+#: includes/class-mwseo-notices.php:150
 msgid "MWSEO: A physical robots.txt file on the server overrides the robots.txt settings in Manny Wenas SEO. Remove that file to use these settings."
 msgstr ""
 
-#: includes/class-mwseo-notices.php:99
+#: includes/class-mwseo-notices.php:151
 msgid "Dismiss this notice"
 msgstr ""
 
@@ -1238,11 +1241,11 @@ msgstr ""
 msgid "Review all settings"
 msgstr ""
 
-#: includes/class-mwseo-sitemaps.php:374
+#: includes/class-mwseo-sitemaps.php:555
 msgid "Pages"
 msgstr ""
 
-#: includes/class-mwseo-sitemaps.php:405
+#: includes/class-mwseo-sitemaps.php:586
 msgid "Authors"
 msgstr ""
 
@@ -1263,132 +1266,132 @@ msgid "Once Weekly"
 msgstr ""
 
 #. translators: %d: page number of an archive.
-#: includes/class-mwseo-head.php:246
+#: includes/class-mwseo-head.php:264
 #, php-format
 msgid "Page %d"
 msgstr ""
 
+#: includes/class-mwseo-admin.php:138
 #: includes/class-mwseo-overview.php:51
 #: includes/class-mwseo-overview.php:52
-#: includes/class-mwseo-overview.php:377
-#: includes/class-mwseo-admin.php:138
+#: includes/class-mwseo-overview.php:395
 msgid "SEO Overview"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:320
+#: includes/class-mwseo-overview.php:324
 msgid "Yoast SEO"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:321
+#: includes/class-mwseo-overview.php:325
 msgid "Rank Math"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:363
+#: includes/class-mwseo-overview.php:367
 msgid "You do not have permission to view this page."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:378
+#: includes/class-mwseo-overview.php:396
 msgid "See which posts have an SEO title, meta description and focus keyphrase. Nothing here is scored or changed."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:384
+#: includes/class-mwseo-overview.php:402
 msgid "The filters use what is stored. The cells show what the plugin reads for each post: a value stored by Manny Wenas SEO, Yoast SEO or Rank Math (with its source), or a value other code changes while it is read, for example through a metadata filter. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:402
+#: includes/class-mwseo-overview.php:420
 msgid "&laquo; Previous"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:403
+#: includes/class-mwseo-overview.php:421
 msgid "Next &raquo;"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:412
+#: includes/class-mwseo-overview.php:430
 msgid "Link to this view"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:425
+#: includes/class-mwseo-overview.php:443
 msgid "No SEO title set"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:426
+#: includes/class-mwseo-overview.php:444
 msgid "No description set"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:427
+#: includes/class-mwseo-overview.php:445
 msgid "No keyphrase set"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:433
+#: includes/class-mwseo-overview.php:451
 msgid "Post type"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:435
-#: includes/class-mwseo-overview.php:443
+#: includes/class-mwseo-overview.php:453
+#: includes/class-mwseo-overview.php:461
 msgid "All"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:441
-#: includes/class-mwseo-overview.php:490
+#: includes/class-mwseo-overview.php:459
+#: includes/class-mwseo-overview.php:508
 msgid "Status"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:448
+#: includes/class-mwseo-overview.php:466
 msgid "Per page"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:456
+#: includes/class-mwseo-overview.php:474
 msgid "Show only posts where"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:463
+#: includes/class-mwseo-overview.php:481
 msgid "Several choices must all apply."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:466
+#: includes/class-mwseo-overview.php:484
 msgid "Search"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:468
+#: includes/class-mwseo-overview.php:486
 msgid "Apply"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:469
+#: includes/class-mwseo-overview.php:487
 msgid "Searches post titles and post IDs only, not the content or the SEO fields."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:482
+#: includes/class-mwseo-overview.php:500
 msgid "No posts match this view."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:489
+#: includes/class-mwseo-overview.php:507
 msgid "Post"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:493
+#: includes/class-mwseo-overview.php:511
 msgid "Keyphrase"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:494
+#: includes/class-mwseo-overview.php:512
 msgid "Modified"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:503
+#: includes/class-mwseo-overview.php:521
 msgid "(no title)"
 msgstr ""
 
 #. translators: %d: post ID.
-#: includes/class-mwseo-overview.php:515
+#: includes/class-mwseo-overview.php:533
 #, php-format
 msgid "ID %d"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:540
+#: includes/class-mwseo-overview.php:558
 msgid "Not set"
 msgstr ""
 
 #. translators: %s: number of posts.
-#: includes/class-mwseo-overview.php:390
+#: includes/class-mwseo-overview.php:408
 #, php-format
 msgid "%s post"
 msgid_plural "%s posts"
