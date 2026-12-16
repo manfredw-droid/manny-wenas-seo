@@ -53,7 +53,9 @@ Yes. While either plugin is active, Manny Wenas SEO defers its frontend SEO outp
 
 = What is Hive content? =
 
-Hive content (also known as cornerstone or pillar content) is how you mark the central articles of your site. Hive content is listed first in llms.txt and has its own column and filter on the Posts and Pages lists. Posts marked as cornerstone content in Yoast SEO or as pillar content in Rank Math count as Hive content. Marking a post changes nothing in its text, and Manny Wenas SEO does not add or check links.
+Hive content (also known as cornerstone or pillar content) is how you mark the central articles of your site. It does two things: up to 50 Hive posts come first in llms.txt, when llms.txt is enabled and the post is listed there (published, not noindex, not password-protected), and the Posts and Pages lists get a Hive column and filter. It does not change indexing, and Manny Wenas SEO does not add or check links.
+
+A post marked as cornerstone content in Yoast SEO or as pillar content in Rank Math counts as Hive content until you set Hive content in Manny Wenas SEO. From then on your own setting wins, also when you untick it.
 
 = Does it work in the Classic Editor? =
 

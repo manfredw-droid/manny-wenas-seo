@@ -177,7 +177,7 @@ msgid "Hive content"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:50
-msgid "Your central articles, also known as cornerstone content. Listed first in llms.txt."
+msgid "Your central articles, also known as cornerstone content. They come first in llms.txt; indexing and links do not change."
 msgstr ""
 
 #: includes/class-mwseo-companion.php:51

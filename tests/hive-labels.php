@@ -32,7 +32,7 @@ hive_check( count( $msgids ) > 300, 'template read (' . count( $msgids ) . ' str
 // Where the interface may still say "cornerstone": the explanation next to the checkbox, and the importer,
 // which names the Yoast and Rank Math features it imports.
 $allowed = array(
-	'Your central articles, also known as cornerstone content. Listed first in llms.txt.',
+	'Your central articles, also known as cornerstone content. They come first in llms.txt; indexing and links do not change.',
 	'Yoast and Rank Math imports support titles with compatible tokens, literal descriptions, primary focus phrases, explicit noindex/nofollow flags, and Yoast cornerstone and Rank Math pillar flags as Hive content. Other fields are reported as unsupported. Source metadata must still exist; the source plugin may be inactive. Existing native records are preserved unless you check "Overwrite". Historical imports are not repaired. Import from All in One SEO, SEOPress and The SEO Framework is switched off.',
 );
 $left = array();
@@ -49,6 +49,37 @@ foreach ( array( 'Hive content', 'Hive', 'Not Hive content', 'Filter by Hive con
 	hive_check( in_array( $id, $msgids, true ), "label present: $id" );
 }
 hive_check( ! preg_grep( '/anchor post/i', $msgids ), 'the old name Anchor post is gone' );
+
+// Hard-coded PHP text (importer reasons, inline scripts) is not in the template: scan string literals for
+// "cornerstone" as a word. Identifiers such as mwseo_cornerstone or mwseo-cornerstone-filter are not words.
+$allowed_literals = array_merge(
+	$allowed,
+	array( 'Unrecognized Yoast cornerstone value; no guess made.' )
+);
+$hard = array();
+foreach ( array_merge( glob( $root . '/includes/*.php' ), array( $root . '/manny-wenas-seo.php', $root . '/uninstall.php' ) ) as $file ) {
+	foreach ( token_get_all( file_get_contents( $file ) ) as $token ) {
+		if ( ! is_array( $token ) || ! in_array( $token[0], array( T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE, T_INLINE_HTML ), true ) ) {
+			continue;
+		}
+		$text = $token[1];
+		if ( T_CONSTANT_ENCAPSED_STRING === $token[0] ) {
+			$text = stripcslashes( substr( $text, 1, -1 ) );
+		}
+		// Keys such as 'cornerstone' are code; only text with spaces can be a sentence a person reads.
+		if ( ! preg_match( '/\s/', $text ) || ! preg_match( '/(?<![\w.-])cornerstone(?![\w-]|\s*:)/i', $text ) ) {
+			continue;
+		}
+		// An inline script may contain an allowed sentence; take its other words out first.
+		foreach ( $allowed_literals as $ok ) {
+			$text = str_replace( $ok, '', $text );
+		}
+		if ( preg_match( '/(?<![\w.-])cornerstone(?![\w-]|\s*:)/i', $text ) ) {
+			$hard[] = basename( $file ) . ':' . $token[2];
+		}
+	}
+}
+hive_check( array() === $hard, 'no hard-coded PHP text says cornerstone' . ( $hard ? ': ' . implode( ', ', $hard ) : '' ) );
 
 // Editor scripts: no hard-coded visible text with the old name (keys and property names may keep it).
 foreach ( glob( $root . '/assets/js/*.js' ) as $file ) {

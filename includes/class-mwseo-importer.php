@@ -938,7 +938,7 @@ JS;
 				} elseif ( in_array( $raw, $false, true ) ) {
 					$value = '0';
 				} else {
-					$report( $key, 'invalid', 'Unrecognized cornerstone representation; no guess made.' );
+					$report( $key, 'invalid', 'yoast' === $source ? 'Unrecognized Yoast cornerstone value; no guess made.' : 'Unrecognized Rank Math pillar content value; no guess made.' );
 					continue;
 				}
 			} else {

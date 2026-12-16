@@ -47,7 +47,7 @@ class MWSEO_Companion {
 			'noindex'        => __( 'noindex: keep this out of search results', 'manny-wenas-seo' ),
 			'nofollow'       => __( 'nofollow: do not follow links on this page', 'manny-wenas-seo' ),
 			'cornerstone'    => __( 'Hive content', 'manny-wenas-seo' ),
-			'cornerstoneHelp' => __( 'Your central articles, also known as cornerstone content. Listed first in llms.txt.', 'manny-wenas-seo' ),
+			'cornerstoneHelp' => __( 'Your central articles, also known as cornerstone content. They come first in llms.txt; indexing and links do not change.', 'manny-wenas-seo' ),
 			'visibility'     => __( 'Search engine visibility', 'manny-wenas-seo' ),
 			'noData'         => __( 'No Search Console data for this URL yet.', 'manny-wenas-seo' ),
 			'notConnected'   => __( 'Search Console is not connected. Go to Manny Wenas SEO → Search Console to connect.', 'manny-wenas-seo' ),
