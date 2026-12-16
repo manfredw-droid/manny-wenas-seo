@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.9.8
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -25,6 +25,8 @@ In the WordPress block editor, you can:
 * Set an SEO title, meta description and indexing options.
 * Preview and review your SEO information before saving the post.
 * Optionally connect Google Search Console to see queries associated with a post.
+
+The SEO Overview lists your published posts and pages with their SEO title, meta description and focus keyphrase, and shows where each value comes from: Manny Wenas SEO, Yoast SEO or Rank Math. Filter for posts where a field is not set. The overview only reads; it changes nothing.
 
 The plugin also provides Open Graph and X cards, connected JSON-LD structured data, XML sitemaps, an HTML sitemap shortcode, and controls for WordPress's virtual robots.txt and llms.txt.
 
@@ -92,6 +94,11 @@ Terms of use: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 1.1.0 =
+* New: SEO Overview, under the Manny Wenas SEO menu. A read-only list of published posts and pages with their SEO title, meta description and focus keyphrase, and the plugin each value comes from (Manny Wenas SEO, Yoast SEO or Rank Math). Filter by post type, status, search term, and fields that are not set. It scores nothing and changes nothing.
+* Improved: the translation template is regenerated from the current source.
+* Fixed: all Plugin Check warnings (prefixed uninstall variables; code-standard annotations on the lines they cover).
 
 = 1.0.9.8 =
 * Fixed: the Google News sitemap now lists up to 10 older posts as plain URLs without News metadata, so it remains populated when no article was published in the last two days.
