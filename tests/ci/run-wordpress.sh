@@ -96,6 +96,7 @@ echo "WordPress $wp_version, $(php -r 'echo "PHP ", PHP_VERSION;')"
 site solstice_
 export MWSEO_DISPOSABLE_SITE=1
 for mode in none rank yoast both; do t overview-sql-wordpress.php "$mode"; done
+t overview-date-filter-wordpress.php
 t cornerstone-sql-wordpress.php
 t cornerstone-list-wordpress.php
 t cornerstone-editor-wordpress.php

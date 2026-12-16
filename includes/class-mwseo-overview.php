@@ -110,6 +110,7 @@ class MWSEO_Overview {
 		if ( $per_page < 1 ) {
 			$per_page = self::PER_PAGE;
 		}
+		list( $date_from, $date_to, $date_notice ) = self::parse_dates( $raw );
 		return array(
 			'post_type'   => $type,
 			'post_status' => $status,
@@ -117,7 +118,57 @@ class MWSEO_Overview {
 			'missing'     => array_values( $missing ),
 			'paged'       => isset( $raw['paged'] ) ? max( 1, absint( $raw['paged'] ) ) : 1,
 			'per_page'    => min( self::MAX_PER_PAGE, $per_page ),
+			'date_from'   => $date_from,
+			'date_to'     => $date_to,
+			'date_notice' => $date_notice,
 		);
+	}
+
+	/**
+	 * The publication date range: inclusive calendar days, as typed (YYYY-MM-DD).
+	 *
+	 * Either end may be left empty. A value that is not a real date, or a start after the end, drops the
+	 * whole date filter rather than guessing; the notice says why.
+	 *
+	 * @param array $raw Raw request values.
+	 * @return array{0: string, 1: string, 2: string} From, to, and '' or 'invalid' / 'reversed'.
+	 */
+	private static function parse_dates( array $raw ) {
+		$dates   = array();
+		$invalid = false;
+		foreach ( array( 'date_from', 'date_to' ) as $key ) {
+			if ( ! isset( $raw[ $key ] ) ) {
+				$dates[] = '';
+				continue;
+			}
+			// Anything but a string (date_from[]=…) is not a date either.
+			$value = is_string( $raw[ $key ] ) ? trim( $raw[ $key ] ) : null;
+			if ( null === $value || ( '' !== $value && null === self::date_value( $value ) ) ) {
+				$invalid = true;
+			}
+			$dates[] = $value;
+		}
+		if ( $invalid ) {
+			return array( '', '', 'invalid' );
+		}
+		if ( '' !== $dates[0] && '' !== $dates[1] && $dates[0] > $dates[1] ) {
+			return array( '', '', 'reversed' );
+		}
+		return array( $dates[0], $dates[1], '' );
+	}
+
+	/**
+	 * A strict YYYY-MM-DD calendar date, or null. 2026-02-30 and 2026-2-3 are not dates.
+	 *
+	 * @param string $value Typed value.
+	 * @return DateTimeImmutable|null Midnight of that day (the time zone is irrelevant: only the date is used).
+	 */
+	private static function date_value( $value ) {
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) || ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) || (int) $m[1] < 1000 ) {
+			return null;
+		}
+		$date = DateTimeImmutable::createFromFormat( '!Y-m-d', $value, new DateTimeZone( 'UTC' ) );
+		return $date ? $date : null;
 	}
 
 	/**
@@ -246,6 +297,19 @@ class MWSEO_Overview {
 				$where[] = $wpdb->prepare( "{$wpdb->posts}.post_title LIKE %s", $like );
 			}
 		}
+		// post_date is stored in the site's time zone, so a calendar day of the site is a plain range on it:
+		// from 00:00 on the first day up to, not including, 00:00 on the day after the last. No DATE() around
+		// the column, so the type_status_date index still applies.
+		if ( '' !== $args['date_from'] ) {
+			$where[] = $wpdb->prepare( "{$wpdb->posts}.post_date >= %s", $args['date_from'] . ' 00:00:00' );
+		}
+		if ( '' !== $args['date_to'] ) {
+			$next = self::date_value( $args['date_to'] )->modify( '+1 day' );
+			// After 9999-12-31 there is no DATETIME: every stored date is before it, so there is no upper bound.
+			if ( (int) $next->format( 'Y' ) <= 9999 ) {
+				$where[] = $wpdb->prepare( "{$wpdb->posts}.post_date < %s", $next->format( 'Y-m-d' ) . ' 00:00:00' );
+			}
+		}
 		$sql = implode( ' AND ', $where );
 		foreach ( $args['missing'] as $field ) {
 			$sql .= ' AND NOT ' . self::set_sql( $field, "{$wpdb->posts}.ID" );
@@ -352,6 +416,11 @@ class MWSEO_Overview {
 		if ( self::PER_PAGE !== $args['per_page'] ) {
 			$query['per_page'] = $args['per_page'];
 		}
+		foreach ( array( 'date_from', 'date_to' ) as $key ) {
+			if ( '' !== $args[ $key ] ) {
+				$query[ $key ] = $args[ $key ];
+			}
+		}
 		if ( $args['paged'] > 1 ) {
 			$query['paged'] = $args['paged'];
 		}
@@ -402,6 +471,7 @@ class MWSEO_Overview {
 			esc_html_e( 'The filters use what is stored. The cells show what the plugin reads for each post: a value stored by Manny Wenas SEO, Yoast SEO or Rank Math (with its source), or a value other code changes while it is read, for example through a metadata filter. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead.', 'manny-wenas-seo' );
 			?>
 		</p>
+		<?php self::render_date_notice( $args ); ?>
 		<p class="mwseo-overview__count">
 			<?php
 			/* translators: %s: number of posts. */
@@ -410,27 +480,72 @@ class MWSEO_Overview {
 		</p>
 		<?php
 		self::render_table( $result['rows'] );
-		if ( $pages > 1 ) {
-			$links = paginate_links(
-				array(
-					'base'      => self::url( $args, array( 'paged' => 1 ) ) . '&paged=%#%',
-					'format'    => '',
-					'current'   => $args['paged'],
-					'total'     => $pages,
-					'prev_text' => __( '&laquo; Previous', 'manny-wenas-seo' ),
-					'next_text' => __( 'Next &raquo;', 'manny-wenas-seo' ),
-				)
-			);
-			if ( $links ) {
-				echo '<div class="mwseo-overview__pages">' . wp_kses_post( $links ) . '</div>';
-			}
-		}
+		self::render_pages( $args, $pages );
 		?>
 		<p class="mwseo-overview__return">
 			<a href="<?php echo esc_url( self::url( $args ) ); ?>"><?php esc_html_e( 'Link to this view', 'manny-wenas-seo' ); ?></a>
 		</p>
 		<?php
 		MWSEO_Admin::shell_close();
+	}
+
+	/**
+	 * Page links, built from the cleaned request only. paginate_links() is not used: it always copies the
+	 * current URL's query into every link, so a value that parse_request() rejected (a bad date) came back.
+	 * Same markup and spacing as paginate_links(): first and last page, two either side of the current one.
+	 *
+	 * @param array $args  Cleaned request.
+	 * @param int   $pages Number of pages.
+	 */
+	private static function render_pages( array $args, $pages ) {
+		if ( $pages < 2 ) {
+			return;
+		}
+		$current = $args['paged'];
+		$link    = static function ( $page, $text, $class = '' ) use ( $args ) {
+			return '<a class="page-numbers' . ( $class ? ' ' . $class : '' ) . '" href="' . esc_url( self::url( $args, array( 'paged' => $page ) ) ) . '">' . $text . '</a>';
+		};
+		$out = array();
+		if ( $current > 1 ) {
+			$out[] = $link( $current - 1, esc_html__( '« Previous', 'manny-wenas-seo' ), 'prev' );
+		}
+		$gap = false;
+		for ( $n = 1; $n <= $pages; $n++ ) {
+			if ( $n === $current ) {
+				$out[] = '<span aria-current="page" class="page-numbers current">' . esc_html( number_format_i18n( $n ) ) . '</span>';
+				$gap   = false;
+			} elseif ( 1 === $n || $pages === $n || abs( $n - $current ) <= 2 ) {
+				$out[] = $link( $n, esc_html( number_format_i18n( $n ) ) );
+				$gap   = false;
+			} elseif ( ! $gap ) {
+				$out[] = '<span class="page-numbers dots">&hellip;</span>';
+				$gap   = true;
+			}
+		}
+		if ( $current < $pages ) {
+			$out[] = $link( $current + 1, esc_html__( 'Next »', 'manny-wenas-seo' ), 'next' );
+		}
+		// Every piece above is escaped as it is built.
+		echo '<nav class="mwseo-overview__pages" aria-label="' . esc_attr__( 'Pages', 'manny-wenas-seo' ) . '">' . implode( "\n", $out ) . '</nav>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
+	 * One line about the date filter: active (the list is filtered on publication date but still sorted by
+	 * last modified), or ignored and why.
+	 *
+	 * @param array $args Cleaned request.
+	 */
+	private static function render_date_notice( array $args ) {
+		if ( 'invalid' === $args['date_notice'] ) {
+			$text = __( 'The date filter was not applied: enter dates as YYYY-MM-DD.', 'manny-wenas-seo' );
+		} elseif ( 'reversed' === $args['date_notice'] ) {
+			$text = __( 'The date filter was not applied: the start date is after the end date.', 'manny-wenas-seo' );
+		} elseif ( '' !== $args['date_from'] || '' !== $args['date_to'] ) {
+			$text = __( 'Filtered by publication date, sorted by last modified.', 'manny-wenas-seo' );
+		} else {
+			return;
+		}
+		echo '<p class="mwseo-overview__date-note">' . esc_html( $text ) . '</p>';
 	}
 
 	/**
@@ -479,6 +594,14 @@ class MWSEO_Overview {
 					</label>
 				<?php endforeach; ?>
 				<span class="description"><?php esc_html_e( 'Several choices must all apply.', 'manny-wenas-seo' ); ?></span>
+			</fieldset>
+			<fieldset class="mwseo-overview__dates">
+				<legend><?php esc_html_e( 'Publication date', 'manny-wenas-seo' ); ?></legend>
+				<label for="mwseo-ov-from"><?php esc_html_e( 'From', 'manny-wenas-seo' ); ?></label>
+				<input type="date" id="mwseo-ov-from" name="date_from" value="<?php echo esc_attr( $args['date_from'] ); ?>">
+				<label for="mwseo-ov-to"><?php esc_html_e( 'To', 'manny-wenas-seo' ); ?></label>
+				<input type="date" id="mwseo-ov-to" name="date_to" value="<?php echo esc_attr( $args['date_to'] ); ?>">
+				<span class="description"><?php esc_html_e( 'Both days included, in the site’s time zone. Either may be left empty.', 'manny-wenas-seo' ); ?></span>
 			</fieldset>
 			<p>
 				<label for="mwseo-ov-s"><?php esc_html_e( 'Search', 'manny-wenas-seo' ); ?></label>

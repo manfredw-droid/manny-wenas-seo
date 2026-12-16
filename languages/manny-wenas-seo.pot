@@ -15,7 +15,7 @@ msgstr ""
 "X-Generator: WP-CLI 2.12.0\n"
 
 #. Plugin Name of the plugin
-#: includes/class-mwseo-settings.php:163 includes/class-mwseo-settings.php:163 includes/class-mwseo-admin.php:121 includes/class-mwseo-admin.php:125 includes/class-mwseo-overview.php:323 includes/class-mwseo-companion.php:67
+#: includes/class-mwseo-settings.php:163 includes/class-mwseo-settings.php:163 includes/class-mwseo-admin.php:121 includes/class-mwseo-admin.php:125 includes/class-mwseo-overview.php:387 includes/class-mwseo-companion.php:67
 msgid "Manny Wenas SEO"
 msgstr ""
 
@@ -272,11 +272,11 @@ msgstr ""
 msgid "Focus keyphrase"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:336 includes/class-mwseo-overview.php:509 includes/class-mwseo-companion.php:75
+#: includes/class-mwseo-importer.php:336 includes/class-mwseo-overview.php:632 includes/class-mwseo-companion.php:75
 msgid "SEO title"
 msgstr ""
 
-#: includes/class-mwseo-importer.php:337 includes/class-mwseo-overview.php:510 includes/class-mwseo-companion.php:76
+#: includes/class-mwseo-importer.php:337 includes/class-mwseo-overview.php:633 includes/class-mwseo-companion.php:76
 msgid "Meta description"
 msgstr ""
 
@@ -1214,7 +1214,7 @@ msgstr ""
 msgid "Review all settings"
 msgstr ""
 
-#: includes/class-mwseo-sitemaps.php:555
+#: includes/class-mwseo-sitemaps.php:555 includes/class-mwseo-overview.php:529
 msgid "Pages"
 msgstr ""
 
@@ -1244,124 +1244,152 @@ msgstr ""
 msgid "Page %d"
 msgstr ""
 
-#: includes/class-mwseo-admin.php:138 includes/class-mwseo-overview.php:51 includes/class-mwseo-overview.php:52 includes/class-mwseo-overview.php:395
+#: includes/class-mwseo-admin.php:138 includes/class-mwseo-overview.php:51 includes/class-mwseo-overview.php:52 includes/class-mwseo-overview.php:464
 msgid "SEO Overview"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:324
+#: includes/class-mwseo-overview.php:388
 msgid "Yoast SEO"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:325
+#: includes/class-mwseo-overview.php:389
 msgid "Rank Math"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:367
+#: includes/class-mwseo-overview.php:436
 msgid "You do not have permission to view this page."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:396
+#: includes/class-mwseo-overview.php:465
 msgid "See which posts have an SEO title, meta description and focus keyphrase. Nothing here is scored or changed."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:402
+#: includes/class-mwseo-overview.php:471
 msgid "The filters use what is stored. The cells show what the plugin reads for each post: a value stored by Manny Wenas SEO, Yoast SEO or Rank Math (with its source), or a value other code changes while it is read, for example through a metadata filter. Where Manny Wenas SEO prints the tags, a post without an SEO title uses the title template with the post title, and a post without a meta description uses its excerpt or the first 28 words (password-protected posts get none). When Yoast SEO or Rank Math is active it prints the tags instead."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:420
-msgid "&laquo; Previous"
+#: includes/class-mwseo-overview.php:510
+msgid "« Previous"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:421
-msgid "Next &raquo;"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:430
-msgid "Link to this view"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:443
-msgid "No SEO title set"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:444
-msgid "No description set"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:445
-msgid "No keyphrase set"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:451
-msgid "Post type"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:453 includes/class-mwseo-overview.php:461
-msgid "All"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:459 includes/class-mwseo-overview.php:508
-msgid "Status"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:466
-msgid "Per page"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:474
-msgid "Show only posts where"
-msgstr ""
-
-#: includes/class-mwseo-overview.php:481
-msgid "Several choices must all apply."
-msgstr ""
-
-#: includes/class-mwseo-overview.php:484
-msgid "Search"
+#: includes/class-mwseo-overview.php:526
+msgid "Next »"
 msgstr ""
 
 #: includes/class-mwseo-overview.php:486
+msgid "Link to this view"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:558
+msgid "No SEO title set"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:559
+msgid "No description set"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:560
+msgid "No keyphrase set"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:566
+msgid "Post type"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:568 includes/class-mwseo-overview.php:576
+msgid "All"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:574 includes/class-mwseo-overview.php:631
+msgid "Status"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:581
+msgid "Per page"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:589
+msgid "Show only posts where"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:596
+msgid "Several choices must all apply."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:607
+msgid "Search"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:609
 msgid "Apply"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:487
+#: includes/class-mwseo-overview.php:610
 msgid "Searches post titles and post IDs only, not the content or the SEO fields."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:500
+#: includes/class-mwseo-overview.php:623
 msgid "No posts match this view."
 msgstr ""
 
-#: includes/class-mwseo-overview.php:507
+#: includes/class-mwseo-overview.php:630
 msgid "Post"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:511
+#: includes/class-mwseo-overview.php:634
 msgid "Keyphrase"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:512
+#: includes/class-mwseo-overview.php:635
 msgid "Modified"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:521
+#: includes/class-mwseo-overview.php:644
 msgid "(no title)"
 msgstr ""
 
 #. translators: %d: post ID.
-#: includes/class-mwseo-overview.php:533
+#: includes/class-mwseo-overview.php:656
 #, php-format
 msgid "ID %d"
 msgstr ""
 
-#: includes/class-mwseo-overview.php:558
+#: includes/class-mwseo-overview.php:681
 msgid "Not set"
 msgstr ""
 
 #. translators: %s: number of posts.
-#: includes/class-mwseo-overview.php:408
+#: includes/class-mwseo-overview.php:478
 #, php-format
 msgid "%s post"
 msgid_plural "%s posts"
 msgstr[0] ""
 msgstr[1] ""
+
+#: includes/class-mwseo-overview.php:540
+msgid "The date filter was not applied: enter dates as YYYY-MM-DD."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:542
+msgid "The date filter was not applied: the start date is after the end date."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:544
+msgid "Filtered by publication date, sorted by last modified."
+msgstr ""
+
+#: includes/class-mwseo-overview.php:599
+msgid "Publication date"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:600
+msgid "From"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:602
+msgid "To"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:604
+msgid "Both days included, in the site’s time zone. Either may be left empty."
+msgstr ""
