@@ -344,7 +344,7 @@ class MWSEO_Importer {
 				'twitter_title'                            => __( 'Twitter title', 'manny-wenas-seo' ),
 				'twitter_description'                      => __( 'Twitter description', 'manny-wenas-seo' ),
 				'twitter_image_url'                        => __( 'Twitter image URL', 'manny-wenas-seo' ),
-				'anchor_post'                              => __( 'Cornerstone content', 'manny-wenas-seo' ),
+				'anchor_post'                              => __( 'Hive content', 'manny-wenas-seo' ),
 				'schema_page_type'                         => __( 'Schema page type', 'manny-wenas-seo' ),
 				'schema_article_type'                      => __( 'Schema article type', 'manny-wenas-seo' ),
 				'please_select_a_source_plugin'            => __( 'Please select a source plugin.', 'manny-wenas-seo' ),
@@ -591,7 +591,7 @@ JS;
 			<p class="description">
 				<?php
 				esc_html_e(
-					'Yoast and Rank Math imports support titles with compatible tokens, literal descriptions, primary focus phrases, explicit noindex/nofollow flags and cornerstone flags. Other fields are reported as unsupported. Source metadata must still exist; the source plugin may be inactive. Existing native records are preserved unless you check "Overwrite". Historical imports are not repaired. Import from All in One SEO, SEOPress and The SEO Framework is switched off.',
+					'Yoast and Rank Math imports support titles with compatible tokens, literal descriptions, primary focus phrases, explicit noindex/nofollow flags, and Yoast cornerstone and Rank Math pillar flags as Hive content. Other fields are reported as unsupported. Source metadata must still exist; the source plugin may be inactive. Existing native records are preserved unless you check "Overwrite". Historical imports are not repaired. Import from All in One SEO, SEOPress and The SEO Framework is switched off.',
 					'manny-wenas-seo'
 				);
 				?>
@@ -938,7 +938,7 @@ JS;
 				} elseif ( in_array( $raw, $false, true ) ) {
 					$value = '0';
 				} else {
-					$report( $key, 'invalid', 'Unrecognized cornerstone representation; no guess made.' );
+					$report( $key, 'invalid', 'yoast' === $source ? 'Unrecognized Yoast cornerstone value; no guess made.' : 'Unrecognized Rank Math pillar content value; no guess made.' );
 					continue;
 				}
 			} else {

@@ -216,6 +216,7 @@
 			el( 'fieldset', { className: 'mwseo-cmp__visibility' }, el( 'legend', null, t.visibility ),
 				[ 'noindex', 'nofollow', 'cornerstone' ].map( function ( key ) {
 					return el( wp.components.CheckboxControl, { key: key, id: 'mwseo_' + key, label: t[ key ],
+						help: 'cornerstone' === key ? t.cornerstoneHelp : undefined,
 						checked: !! value( key ), onChange: function ( next ) { core.edit( key, next ); } } );
 				} )
 			),
