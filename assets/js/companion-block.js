@@ -449,11 +449,19 @@
 		// so neither can cover it.
 		useEffect( function () {
 			var node = overviewRef.current;
-			var area = node && node.closest( '.interface-complementary-area' );
-			if ( ! area || ! window.ResizeObserver ) {
+			var sidebar = node && node.closest( '.interface-complementary-area' );
+			if ( ! sidebar || ! window.ResizeObserver ) {
 				return;
 			}
-			var header = area.querySelector( '.interface-complementary-area-header' );
+			// The element that scrolls differs per WordPress version (the sidebar itself, or its wrapper in 6.4).
+			var area = sidebar;
+			for ( var el2 = node.parentElement; el2 && el2 !== document.body; el2 = el2.parentElement ) {
+				if ( /auto|scroll/.test( window.getComputedStyle( el2 ).overflowY ) && el2.scrollHeight > el2.clientHeight ) {
+					area = el2;
+					break;
+				}
+			}
+			var header = sidebar.querySelector( '.interface-complementary-area-header' );
 			// The overview only grows while the editor is open, never shrinks back: a shorter verdict after
 			// the next pause leaves the tabs where they are.
 			var tallest = 0;

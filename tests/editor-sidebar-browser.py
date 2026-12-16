@@ -65,7 +65,8 @@ async def shot(page, name):
 # WCAG 2.4.11 (AA): a focused control may not be entirely hidden. Checked strictly: its first line is
 # inside the sidebar's visible area and nothing (such as the sticky overview) lies on top of it there.
 FOCUS_VISIBLE = """(() => { const e=document.activeElement; const r=e.getBoundingClientRect();
-    const box=(e.closest('.interface-complementary-area')||document.documentElement).getBoundingClientRect();
+    let sc=e.parentElement; while (sc && sc!==document.body && !(/auto|scroll/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight>sc.clientHeight)) sc=sc.parentElement;
+    const box=(sc && sc!==document.body ? sc : document.documentElement).getBoundingClientRect();
     const top=Math.max(0, box.top), bottom=Math.min(innerHeight, box.bottom);
     if (r.width===0 || r.top<top || r.top+12>bottom) return 'first line not in view (top ' + Math.round(r.top) + ', view ' + Math.round(top) + '-' + Math.round(bottom) + ')';
     const hit=document.elementFromPoint(r.left+Math.min(10,r.width/2), r.top+Math.min(6,r.height/2));
@@ -241,7 +242,10 @@ async def main():
         await open_sidebar(page)
         await tab(page, 'Checks').click()
         await page.wait_for_timeout(300)
-        scrolls = await page.evaluate("(() => { const a=document.querySelector('.interface-complementary-area'); a.scrollTop=99999; return a.scrollTop; })()")
+        # The scrolling element differs per WordPress version (the sidebar, or its wrapper in 6.4).
+        scrolls = await page.evaluate("""(() => { let e=document.querySelector('.mwseo-cmp__overview').parentElement;
+            while (e && e!==document.body) { const c=getComputedStyle(e); if (/auto|scroll/.test(c.overflowY) && e.scrollHeight>e.clientHeight) { e.scrollTop=99999; return e.scrollTop; } e=e.parentElement; }
+            return 0; })()""")
         await page.wait_for_timeout(200)
         check(scrolls > 50, f'the Checks tab scrolls on this screen ({scrolls} px, control)')
         ring_shown = await page.evaluate("""(() => { const r=document.querySelector('.mwseo-cmp__ring').getBoundingClientRect();
