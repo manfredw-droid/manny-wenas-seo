@@ -32,12 +32,12 @@ jobs:
       matrix:
         php: ['8.2', '8.5']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: PHP syntax
@@ -76,7 +76,7 @@ jobs:
       MWSEO_DB_USER: root
       MWSEO_DB_PASSWORD: ''
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: manny-wenas-seo
       - uses: shivammathur/setup-php@v2
@@ -107,7 +107,7 @@ jobs:
     name: Plugin Check
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build the plugin as shipped
         run: |
           mkdir -p dist/manny-wenas-seo
@@ -123,17 +123,9 @@ jobs:
             general
             plugin_repo
             security
-      # Advisory: performance rules (largely WordPress VIP). Shown, but never blocks a PR.
-      - name: Plugin Check (performance, advisory)
-        if: always()
-        continue-on-error: true
-        uses: wordpress/plugin-check-action@v1
-        with:
-          build-dir: dist/manny-wenas-seo
-          categories: performance
       - name: Keep the zip for testing
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: manny-wenas-seo-${{ github.sha }}
           path: dist/manny-wenas-seo.zip
