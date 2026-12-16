@@ -173,6 +173,8 @@
 .mwseo-overview__filters legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
 .mwseo-overview__filters .mwseo-overview__check { display: inline-block; margin: 0 16px 0 0; }
 .mwseo-overview__note, .mwseo-overview__count { color: var(--mwseo-muted); max-width: 70em; }
+.mwseo-overview__dates label:first-of-type { margin-left: 0; }
+.mwseo-overview__date-note { font-weight: 600; max-width: 70em; }
 .mwseo-overview__table td, .mwseo-overview__table th { vertical-align: top; }
 .mwseo-overview__id { display: block; font-size: 12px; color: var(--mwseo-muted); }
 .mwseo-overview__empty { color: var(--mwseo-muted); font-style: italic; }

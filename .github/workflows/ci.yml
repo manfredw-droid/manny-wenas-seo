@@ -53,22 +53,23 @@ jobs:
           for f in tests/*.cjs; do echo "::group::$f"; node "$f"; echo "::endgroup::"; done
 
   wordpress:
-    name: WordPress ${{ matrix.wp }} / PHP ${{ matrix.php }}
+    name: WordPress ${{ matrix.wp }} / PHP ${{ matrix.php }} / ${{ matrix.db || 'mysql:8.0' }}
     runs-on: ubuntu-latest
     continue-on-error: ${{ matrix.wp == 'nightly' }}
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && '[{"wp":"6.4","php":"8.2"},{"wp":"6.9","php":"8.3"},{"wp":"latest","php":"8.2"},{"wp":"latest","php":"8.4"},{"wp":"latest","php":"8.5"},{"wp":"nightly","php":"8.4"}]' || '[{"wp":"latest","php":"8.2"},{"wp":"latest","php":"8.5"}]') }}
+        include: ${{ fromJSON((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full)) && '[{"wp":"6.4","php":"8.2"},{"wp":"6.9","php":"8.3"},{"wp":"latest","php":"8.2"},{"wp":"latest","php":"8.2","db":"mariadb:10.11"},{"wp":"6.4","php":"8.2","db":"mariadb:10.11"},{"wp":"latest","php":"8.4"},{"wp":"latest","php":"8.5"},{"wp":"nightly","php":"8.4"}]' || '[{"wp":"latest","php":"8.2"},{"wp":"latest","php":"8.2","db":"mariadb:10.11"},{"wp":"latest","php":"8.5"}]') }}
     services:
       mysql:
-        image: mysql:8.0
+        image: ${{ matrix.db || 'mysql:8.0' }}
         env:
+          # MySQL and MariaDB both read these names.
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
           MYSQL_DATABASE: wordpress_test
         ports: ['3306:3306']
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 || mariadb-admin ping -h 127.0.0.1"
           --health-interval=5s --health-timeout=5s --health-retries=20
     env:
       MWSEO_DB_HOST: 127.0.0.1:3306
