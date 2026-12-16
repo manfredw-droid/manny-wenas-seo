@@ -206,7 +206,7 @@ async def main():
         # Sticky overview, on a screen where the Checks tab scrolls: it stays fully visible below
         # WordPress's own sticky sidebar header, and keyboard focus is never hidden under either of them
         # (Shift+Tab from the bottom up through every Go to link).
-        ctx = await browser.new_context(viewport={'width': 1280, 'height': 760})
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 705})  # just above the 700 px limit where the overview stops being sticky
         page = await ctx.new_page()
         await login(page)
         await load_editor(page)
