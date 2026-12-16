@@ -84,14 +84,17 @@ function df_run( array $raw ) {
 	global $wpdb;
 	$raw  += array( 's' => 'dfx-', 'post_status' => 'any', 'per_page' => 2 );
 	$args  = MWSEO_Overview::parse_request( $raw );
-	$first = MWSEO_Overview::query( $args );
-	$all   = array();
-	$pages = max( 1, (int) ceil( $first['total'] / $args['per_page'] ) );
+	$errors = array();
+	$first  = MWSEO_Overview::query( $args );
+	$errors[] = $wpdb->last_error;
+	$all    = array();
+	$pages  = max( 1, (int) ceil( $first['total'] / $args['per_page'] ) );
 	for ( $p = 1; $p <= $pages; $p++ ) {
 		$args['paged'] = $p;
 		$all           = array_merge( $all, array_map( 'intval', wp_list_pluck( MWSEO_Overview::query( $args )['rows'], 'ID' ) ) );
+		$errors[]      = $wpdb->last_error; // Read after every query, so a later success cannot hide an error.
 	}
-	return array( 'ids' => $all, 'total' => $first['total'], 'args' => $args, 'error' => $wpdb->last_error );
+	return array( 'ids' => $all, 'total' => $first['total'], 'args' => $args, 'error' => implode( ' ', array_filter( $errors ) ) );
 }
 function df_names( array $ids ) {
 	global $seed;
@@ -135,7 +138,9 @@ foreach ( array( '2026-02-29', '2026-13-01', '2026-1-05', '26-03-01', 'abc', "20
 	df_expect( "invalid from '$bad'", array( 'date_from' => $bad, 'date_to' => '2026-03-31' ), $all, 'invalid' );
 }
 df_expect( 'invalid to', array( 'date_from' => '2026-03-01', 'date_to' => '2026-04-31' ), $all, 'invalid' );
-df_expect( 'array value is no date', array( 'date_from' => array( '2026-03-01' ) ), $all );
+df_expect( 'array value drops the whole range', array( 'date_from' => array( '2026-03-01' ), 'date_to' => '2026-03-31' ), $all, 'invalid' );
+df_expect( 'to 9999-12-31 (no day after it)', array( 'date_from' => '2026-04-01', 'date_to' => '9999-12-31' ), array( 'next-midnight', 'next-gmt-inside' ) );
+df_expect( 'from 1000-01-01', array( 'date_from' => '1000-01-01', 'date_to' => '2024-12-31' ), array( 'leap' ) );
 df_expect( 'spaces trimmed', array( 'date_from' => ' 2026-04-01 ' ), array( 'next-midnight', 'next-gmt-inside' ) );
 
 // The shareable link carries exactly the same range.
@@ -164,7 +169,7 @@ function df_render( array $get ) {
 $html = df_render( array( 'date_from' => '2026-03-01', 'date_to' => '2026-03-31' ) );
 df_check( false !== strpos( $html, 'Filtered by publication date, sorted by last modified.' ), 'page: active filter says what it filters and how it sorts' );
 df_check( false !== strpos( $html, 'name="date_from" value="2026-03-01"' ) && false !== strpos( $html, 'name="date_to" value="2026-03-31"' ), 'page: the form keeps both dates' );
-df_check( false !== strpos( $html, 'date_from=2026-03-01' ) && false !== strpos( $html, 'date_to=2026-03-31' ), 'page: Link to this view carries the dates' );
+df_check( preg_match( '/<a href="([^"]+)">Link to this view<\/a>/', $html, $m ) && false !== strpos( html_entity_decode( $m[1] ), 'date_from=2026-03-01' ) && false !== strpos( html_entity_decode( $m[1] ), 'date_to=2026-03-31' ), 'page: the Link to this view anchor itself carries the dates' );
 df_check( false !== strpos( $html, '5 posts' ), 'page: count shown for the range' );
 $html = df_render( array( 'date_from' => '2026-02-30' ) );
 df_check( false !== strpos( $html, 'The date filter was not applied: enter dates as YYYY-MM-DD.' ), 'page: invalid date explained' );
@@ -173,6 +178,72 @@ $html = df_render( array( 'date_from' => '2026-04-01', 'date_to' => '2026-03-01'
 df_check( false !== strpos( $html, 'The date filter was not applied: the start date is after the end date.' ), 'page: reversed range explained' );
 $html = df_render( array() );
 df_check( false === strpos( $html, 'mwseo-overview__date-note' ), 'page: no date line without a date filter' );
+
+// Follow the links the page renders, as a browser does: the request URL is set, so anything that copies
+// the current query string (as paginate_links() does) would show up here.
+function df_page_links( $html ) {
+	if ( ! preg_match( '/<nav class="mwseo-overview__pages"[^>]*>(.*?)<\/nav>/s', $html, $nav ) ) {
+		return array();
+	}
+	preg_match_all( '/href="([^"]+)"/', $nav[1], $m );
+	return array_unique( array_map( 'html_entity_decode', $m[1] ) );
+}
+function df_visit( $url ) {
+	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+	parse_str( $query, $get );
+	$_SERVER['REQUEST_URI'] = '/wp-admin/admin.php?' . $query;
+	$_GET                   = $get;
+	ob_start();
+	MWSEO_Overview::render();
+	return ob_get_clean();
+}
+function df_page_ids( $html ) {
+	preg_match_all( '/ID (\d+)<\/span>|>\s*ID (\d+)\s*</', $html, $m );
+	return array_map( 'intval', array_filter( array_merge( $m[1], $m[2] ) ) );
+}
+// A valid range over several pages: every page link keeps the range, and walking them gives each row once.
+$start = admin_url( 'admin.php' ) . '?page=' . MWSEO_Overview::PAGE . '&s=dfx-&post_status=any&per_page=2&date_from=2026-03-01&date_to=2026-03-31';
+$todo  = array( $start );
+$seen  = array();
+$rows  = array();
+while ( $todo ) {
+	$url = array_shift( $todo );
+	parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $q );
+	$key = isset( $q['paged'] ) ? (int) $q['paged'] : 1; // The start URL and the "1" link are the same page.
+	if ( isset( $seen[ $key ] ) ) {
+		continue;
+	}
+	$seen[ $key ] = true;
+	$html         = df_visit( $url );
+	$rows         = array_merge( $rows, df_page_ids( $html ) );
+	foreach ( df_page_links( $html ) as $next ) {
+		parse_str( (string) wp_parse_url( $next, PHP_URL_QUERY ), $q );
+		df_check( isset( $q['date_from'], $q['date_to'] ) && '2026-03-01' === $q['date_from'] && '2026-03-31' === $q['date_to'], 'rendered page link keeps the range: ' . $next );
+		$todo[] = $next;
+	}
+}
+$want = array( $ids['first-midnight'], $ids['first-gmt-prev'], $ids['last-2359'], $ids['draft-march'], $ids['future-march'] );
+sort( $want );
+$got = array_values( array_unique( $rows ) );
+sort( $got );
+df_check( count( $seen ) === 3, 'walked ' . count( $seen ) . ' pages of 2 (5 posts)' );
+df_check( $got === $want && count( $rows ) === count( $want ), 'following the rendered links shows each post in the range once' );
+
+// A rejected range: the request URL still holds the bad dates, the rendered links must not.
+$html  = df_visit( admin_url( 'admin.php' ) . '?page=' . MWSEO_Overview::PAGE . '&s=dfx-&post_status=any&per_page=2&date_from=2026-02-30&date_to=2026-03-31' );
+$links = df_page_links( $html );
+df_check( count( $links ) > 0, 'a rejected range still has page links' );
+foreach ( $links as $next ) {
+	df_check( false === strpos( $next, 'date_' ), 'page link drops the rejected dates: ' . $next );
+	$page = df_visit( $next );
+	df_check( false === strpos( $page, 'mwseo-overview__date-note' ), 'the linked page shows no date notice' );
+}
+df_check( preg_match( '/<a href="([^"]+)">Link to this view<\/a>/', $html, $m ) && false === strpos( $m[1], 'date_' ), 'Link to this view drops the rejected dates' );
+// Other rejected values (an unknown post type) do not come back through the page links either.
+$html = df_visit( admin_url( 'admin.php' ) . '?page=' . MWSEO_Overview::PAGE . '&s=dfx-&post_status=any&per_page=2&post_type=nope' );
+foreach ( df_page_links( $html ) as $next ) {
+	df_check( false === strpos( $next, 'nope' ), 'page link drops a rejected post type' );
+}
 
 echo "WordPress {$wp_version} / PHP " . PHP_VERSION . " / " . $wpdb->db_server_info() . ": $checks checks, " . count( $failures ) . " failures\n";
 exit( $failures ? 1 : 0 );

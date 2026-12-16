@@ -137,8 +137,13 @@ class MWSEO_Overview {
 		$dates   = array();
 		$invalid = false;
 		foreach ( array( 'date_from', 'date_to' ) as $key ) {
-			$value = isset( $raw[ $key ] ) && is_string( $raw[ $key ] ) ? trim( $raw[ $key ] ) : '';
-			if ( '' !== $value && null === self::date_value( $value ) ) {
+			if ( ! isset( $raw[ $key ] ) ) {
+				$dates[] = '';
+				continue;
+			}
+			// Anything but a string (date_from[]=…) is not a date either.
+			$value = is_string( $raw[ $key ] ) ? trim( $raw[ $key ] ) : null;
+			if ( null === $value || ( '' !== $value && null === self::date_value( $value ) ) ) {
 				$invalid = true;
 			}
 			$dates[] = $value;
@@ -299,8 +304,11 @@ class MWSEO_Overview {
 			$where[] = $wpdb->prepare( "{$wpdb->posts}.post_date >= %s", $args['date_from'] . ' 00:00:00' );
 		}
 		if ( '' !== $args['date_to'] ) {
-			$next    = self::date_value( $args['date_to'] )->modify( '+1 day' )->format( 'Y-m-d' );
-			$where[] = $wpdb->prepare( "{$wpdb->posts}.post_date < %s", $next . ' 00:00:00' );
+			$next = self::date_value( $args['date_to'] )->modify( '+1 day' );
+			// After 9999-12-31 there is no DATETIME: every stored date is before it, so there is no upper bound.
+			if ( (int) $next->format( 'Y' ) <= 9999 ) {
+				$where[] = $wpdb->prepare( "{$wpdb->posts}.post_date < %s", $next->format( 'Y-m-d' ) . ' 00:00:00' );
+			}
 		}
 		$sql = implode( ' AND ', $where );
 		foreach ( $args['missing'] as $field ) {
@@ -472,27 +480,53 @@ class MWSEO_Overview {
 		</p>
 		<?php
 		self::render_table( $result['rows'] );
-		if ( $pages > 1 ) {
-			$links = paginate_links(
-				array(
-					'base'      => self::url( $args, array( 'paged' => 1 ) ) . '&paged=%#%',
-					'format'    => '',
-					'current'   => $args['paged'],
-					'total'     => $pages,
-					'prev_text' => __( '&laquo; Previous', 'manny-wenas-seo' ),
-					'next_text' => __( 'Next &raquo;', 'manny-wenas-seo' ),
-				)
-			);
-			if ( $links ) {
-				echo '<div class="mwseo-overview__pages">' . wp_kses_post( $links ) . '</div>';
-			}
-		}
+		self::render_pages( $args, $pages );
 		?>
 		<p class="mwseo-overview__return">
 			<a href="<?php echo esc_url( self::url( $args ) ); ?>"><?php esc_html_e( 'Link to this view', 'manny-wenas-seo' ); ?></a>
 		</p>
 		<?php
 		MWSEO_Admin::shell_close();
+	}
+
+	/**
+	 * Page links, built from the cleaned request only. paginate_links() is not used: it always copies the
+	 * current URL's query into every link, so a value that parse_request() rejected (a bad date) came back.
+	 * Same markup and spacing as paginate_links(): first and last page, two either side of the current one.
+	 *
+	 * @param array $args  Cleaned request.
+	 * @param int   $pages Number of pages.
+	 */
+	private static function render_pages( array $args, $pages ) {
+		if ( $pages < 2 ) {
+			return;
+		}
+		$current = $args['paged'];
+		$link    = static function ( $page, $text, $class = '' ) use ( $args ) {
+			return '<a class="page-numbers' . ( $class ? ' ' . $class : '' ) . '" href="' . esc_url( self::url( $args, array( 'paged' => $page ) ) ) . '">' . $text . '</a>';
+		};
+		$out = array();
+		if ( $current > 1 ) {
+			$out[] = $link( $current - 1, esc_html__( '« Previous', 'manny-wenas-seo' ), 'prev' );
+		}
+		$gap = false;
+		for ( $n = 1; $n <= $pages; $n++ ) {
+			if ( $n === $current ) {
+				$out[] = '<span aria-current="page" class="page-numbers current">' . esc_html( number_format_i18n( $n ) ) . '</span>';
+				$gap   = false;
+			} elseif ( 1 === $n || $pages === $n || abs( $n - $current ) <= 2 ) {
+				$out[] = $link( $n, esc_html( number_format_i18n( $n ) ) );
+				$gap   = false;
+			} elseif ( ! $gap ) {
+				$out[] = '<span class="page-numbers dots">&hellip;</span>';
+				$gap   = true;
+			}
+		}
+		if ( $current < $pages ) {
+			$out[] = $link( $current + 1, esc_html__( 'Next »', 'manny-wenas-seo' ), 'next' );
+		}
+		// Every piece above is escaped as it is built.
+		echo '<nav class="mwseo-overview__pages" aria-label="' . esc_attr__( 'Pages', 'manny-wenas-seo' ) . '">' . implode( "\n", $out ) . '</nav>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
