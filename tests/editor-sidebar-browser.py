@@ -11,8 +11,10 @@ next to it shows the behaviour is really there.
 import asyncio, os, re, shutil, sys
 from playwright.async_api import async_playwright
 
-BASE, POST, PLAIN, PUBLISHED, PAGE, TAKEN = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5]), sys.argv[6]
-SHOTS = sys.argv[7] if len(sys.argv) > 7 else ''
+BASE = sys.argv[1].rstrip('/')
+POST, PLAIN, PUBLISHED, PAGE, PRIVATE, CONTRIB_POST = (int(v) for v in sys.argv[2:8])
+TAKEN = sys.argv[8]
+SHOTS = sys.argv[9] if len(sys.argv) > 9 else ''
 PASSWORD = os.environ['MWSEO_CI_ADMIN_PASSWORD']
 TABS = ['Focus', 'Headings', 'Checks', 'Snippet', 'Advanced']
 PAUSE = 2000
@@ -31,9 +33,9 @@ def chrome():
             return shutil.which(name)
     return None
 
-async def login(page):
+async def login(page, user='admin'):
     await page.goto(BASE + '/wp-login.php')
-    await page.fill('#user_login', 'admin')
+    await page.fill('#user_login', user)
     await page.fill('#user_pass', PASSWORD)
     await page.click('#wp-submit')
     await page.wait_for_load_state('networkidle')
@@ -206,15 +208,20 @@ async def main():
         after = await slug_checks_text()
         check('not available' not in after and 'slug' in after.lower(), 'after the pause the checks under the field judge the new slug: ' + after[:60])
 
-        # A newer value in the store (another control, or a save) is never overwritten by the field.
+        # A newer value from elsewhere (another control, a save) while the field has focus: shown at once and
+        # left exactly as it is on leaving, even though cleaning would change it (capitals, space, emoji).
         await page.locator('#mwseo_slug').focus()
         await page.keyboard.type('x')
-        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'set-elsewhere' })")
+        await count_slug_edits()
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'Set Elsewhere 🎾' })")
         await page.wait_for_timeout(100)
-        check(await page.input_value('#mwseo_slug') == 'set-elsewhere', 'a change made elsewhere shows in the field at once, also while it has focus')
+        check(await page.input_value('#mwseo_slug') == 'Set Elsewhere 🎾', 'a change made elsewhere shows in the field at once, also while it has focus')
         await page.locator('#mwseo_title').focus()
         await page.wait_for_timeout(200)
-        check(await page.evaluate(STORE_SLUG) == 'set-elsewhere', 'leaving the field keeps the newer value (no stale write-back)')
+        check(await page.evaluate(STORE_SLUG) == 'Set Elsewhere 🎾' and await page.evaluate(SLUG_EDITS) == 1,
+              'leaving the field does not touch a value that came from elsewhere (only that one edit recorded)')
+        await page.fill('#mwseo_slug', 'alcaraz-wins-ao-2027')
+        await page.locator('#mwseo_title').focus()
 
         # Collision: a taken slug is saved with a suffix, and the field shows exactly what was stored.
         await page.fill('#mwseo_slug', TAKEN)
@@ -243,19 +250,38 @@ async def main():
         await page.locator('#mwseo_title').focus()
         await page.wait_for_timeout(200)
         check(await page.evaluate(STORE_SLUG) == 'ジャパン決勝-recap', 'adding to a non-Latin slug keeps its characters (no percent signs stripped)')
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        await load_editor(page)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        check(await page.input_value('#mwseo_slug') == 'ジャパン決勝-recap', 'the extended non-Latin slug survives saving and reloading')
         await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'alcaraz-wins-ao-2027' })")
         await page.evaluate("wp.data.dispatch('core/editor').savePost()")
         await page.wait_for_function("!wp.data.select('core/editor').isSavingPost()", timeout=30000)
         check(await page.locator('.mwseo-cmp__slug button, button:has-text("Edit the URL slug")').count() == 0, 'no more link to WordPress\'s own URL panel')
 
         # Published post and published page: the line under the field fits the post type.
-        for post_id, wanted, label in ((PUBLISHED, 'normally sends visitors', 'published post'), (PAGE, 'does not redirect', 'published page')):
+        for post_id, wanted, label in ((PUBLISHED, 'normally sends visitors', 'published post'), (PAGE, 'does not redirect', 'published page'), (PRIVATE, 'does not redirect', 'private post')):
             await load_editor(page, post_id)
             await open_sidebar(page)
             await tab(page, 'Snippet').click()
             await page.wait_for_timeout(300)
             help_text = await page.evaluate("(() => { const f=document.getElementById('mwseo_slug'); const id=f && f.getAttribute('aria-describedby'); const h=id && document.getElementById(id); return h ? h.textContent : ''; })()")
             check(wanted in help_text, f'{label}: the help under the slug field, linked to it, says: {help_text[:70]}')
+
+        # Scheduling a draft without a slug: WordPress makes the slug on that save; the field shows it.
+        await load_editor(page, PLAIN)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        before_sched = await page.input_value('#mwseo_slug')
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ status: 'future', date: new Date(Date.now() + 30*86400000).toISOString() })")
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        sched = await page.evaluate("wp.data.select('core/editor').getCurrentPost().slug")
+        check(before_sched == '' and sched.startswith('a-post-without-subheadings') and await page.input_value('#mwseo_slug') == sched, f'scheduling a draft without a slug: WordPress makes one ({sched}) and the field shows it')
         await load_editor(page)
         await open_sidebar(page)
 
@@ -388,6 +414,18 @@ async def main():
         await page.locator('.mwseo-cmp__go', has_text='Headings').first.click()
         await page.wait_for_timeout(600)
         check(await page.evaluate("document.activeElement.className") == 'mwseo-cmp__empty' and await page.evaluate(ARIA) == 'Headings', 'Go to: Headings without headings focuses the "no headings yet" line')
+        await ctx.close()
+
+        # A contributor cannot publish: WordPress offers no slug control for their draft, and neither does Manny.
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 900})
+        page = await ctx.new_page()
+        await login(page, 'mwseo-contributor')
+        await load_editor(page, CONTRIB_POST)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        note = await page.locator('.mwseo-cmp__panel').inner_text()
+        check(await page.locator('#mwseo_slug').count() == 0 and 'cannot be edited here' in note and 'slug' in note.lower(), 'contributor: no slug field, a line saying why, slug checks still shown')
         await ctx.close()
 
         # 600 px high: the overview scrolls along; a focused field stays in view and uncovered.

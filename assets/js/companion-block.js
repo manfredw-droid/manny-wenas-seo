@@ -274,10 +274,11 @@
 	/**
 	 * The post's URL slug, edited in place, with the same behaviour as WordPress's own URL panel
 	 * (PostURL in the editor package): one value in the editor store (editPost({ slug })), shown decoded,
-	 * no local copy that could outlive a newer value, and cleaned with cleanForSlug on leaving the field
-	 * only when the writer changed it since entering. Editable under the same rule as WordPress's panel:
-	 * an editable permalink and the right to publish. Mounting, focusing and leaving without typing write
-	 * nothing.
+	 * no local copy that could outlive a newer value. On leaving the field it is cleaned with cleanForSlug
+	 * only when what the field holds is exactly what the writer last typed in it: a value that arrived from
+	 * elsewhere meanwhile (a save, another control) is left alone. Editable under the same rule as
+	 * WordPress's panel: an editable permalink and the right to publish. Mounting, focusing and leaving
+	 * without typing write nothing.
 	 *
 	 * Unlike WordPress's panel it shows the post's own slug, not the one WordPress would generate: a draft
 	 * without a slug stays empty (WordPress's guess as a placeholder), so the field agrees with the slug
@@ -288,19 +289,26 @@
 			var ed      = select( 'core/editor' );
 			var current = ed.getCurrentPost() || {};
 			var type    = select( 'core' ) && select( 'core' ).getPostType ? select( 'core' ).getPostType( ed.getCurrentPostType() ) : null;
-			var guess   = ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '';
+			var guess   = String( ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '' );
 			return {
 				slug: wp.url.safeDecodeURIComponent( ed.getEditedPostAttribute( 'slug' ) || '' ),
-				// Only a real suggestion: some WordPress versions fall back to the post ID here.
+				// Only a real suggestion: WordPress 6.4 falls back to the (numeric) post ID here.
 				suggested: guess && guess !== String( current.id ) ? wp.url.safeDecodeURIComponent( guess ) : '',
-				visible: !! ( current.link && ed.getPermalinkParts && ed.getPermalinkParts() && ( ! type || type.viewable !== false ) ),
+				// Wait for the post type, as WordPress's panel does, instead of guessing.
+				typeKnown: !! type,
+				visible: !! ( type && type.viewable && current.link && ed.getPermalinkParts && ed.getPermalinkParts() ),
 				editable: !! ( ed.isPermalinkEditable && ed.isPermalinkEditable() && current._links && current._links[ 'wp:action-publish' ] ),
-				published: ed.isCurrentPostPublished ? ed.isCurrentPostPublished() : false,
+				// WordPress keeps old slugs (and redirects them) only for published posts of non-hierarchical
+				// types; not for private posts, pages or other hierarchical types.
+				status: ed.getEditedPostAttribute( 'status' ),
 				hierarchical: !! ( type && type.hierarchical )
 			};
 		}, [] );
-		var atFocus = useRef( null );
-		var checks  = el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } );
+		var typed  = useRef( null );
+		var checks = el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } );
+		if ( ! post.typeKnown ) {
+			return checks;
+		}
 		if ( ! post.visible || ! post.editable ) {
 			// The checks stay visible even when the field is not offered.
 			return el( Fragment, null, el( 'p', { className: 'mwseo-cmp__note' }, t.slugNotEditable ), checks );
@@ -309,9 +317,10 @@
 			wp.data.dispatch( 'core/editor' ).editPost( { slug: value } );
 		}
 		var help;
-		if ( post.published ) {
-			// WordPress redirects old slugs of posts, not of pages or other hierarchical types.
-			help = post.hierarchical ? t.slugPublishedNoRedirect : t.slugPublished;
+		if ( 'publish' === post.status && ! post.hierarchical ) {
+			help = t.slugPublished;
+		} else if ( 'publish' === post.status || 'private' === post.status ) {
+			help = t.slugPublishedNoRedirect;
 		} else if ( ! post.slug ) {
 			help = t.slugSuggested;
 		}
@@ -324,15 +333,19 @@
 				help: help,
 				autoComplete: 'off',
 				spellCheck: false,
-				onChange: write,
-				onFocus: function ( event ) {
-					atFocus.current = event.target.value;
+				onChange: function ( next ) {
+					typed.current = next;
+					write( next );
 				},
 				onBlur: function ( event ) {
-					if ( event.target.value !== atFocus.current ) {
-						write( wp.url.cleanForSlug( event.target.value ) );
+					// Clean only the writer's own typing; leave a value that came from elsewhere untouched.
+					if ( null !== typed.current && event.target.value === typed.current ) {
+						var clean = wp.url.cleanForSlug( typed.current );
+						if ( clean !== typed.current ) {
+							write( clean );
+						}
 					}
-					atFocus.current = null;
+					typed.current = null;
 				}
 			} ),
 			checks
@@ -581,8 +594,6 @@
 				intro();
 			} else if ( action.type === 'headings' ) {
 				showHeadings();
-			} else if ( action.type === 'slug' ) {
-				field( 'mwseo_slug' );
 			}
 		}
 
