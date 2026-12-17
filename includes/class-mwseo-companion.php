@@ -73,19 +73,19 @@ class MWSEO_Companion {
 			'keyphrase'      => __( 'Focus keyphrase', 'manny-wenas-seo' ),
 			'seoTitle'       => __( 'SEO title', 'manny-wenas-seo' ),
 			'metaDesc'       => __( 'Meta description', 'manny-wenas-seo' ),
-			'slug'           => __( 'URL slug', 'manny-wenas-seo' ),
+			'slugLabel'      => __( 'Slug', 'manny-wenas-seo' ),
+			'slugPublished'  => __( 'Changing the slug of a published post changes its URL. WordPress normally sends visitors from the old address to the new one.', 'manny-wenas-seo' ),
+			'slugPublishedNoRedirect' => __( 'Changing the slug changes the URL. WordPress does not redirect the old address of pages or private posts, so links to it stop working.', 'manny-wenas-seo' ),
+			'slugSuggested'  => __( 'No slug yet. WordPress usually makes one from the title when the post is scheduled or published, and adds a number if it is taken.', 'manny-wenas-seo' ),
+			'slugNotEditable' => __( 'The slug cannot be edited here (for example on the front page, with plain permalinks, or without permission to publish).', 'manny-wenas-seo' ),
 			'related'        => __( 'Related keyphrases', 'manny-wenas-seo' ),
 			'intro'          => __( 'Opening paragraph', 'manny-wenas-seo' ),
 			'showHeadings'   => __( 'Headings', 'manny-wenas-seo' ),
 			'fieldMissing'   => __( 'That field is not available on this screen.', 'manny-wenas-seo' ),
 			'fieldHidden'    => __( 'That field could not be reached. Open its tab and try again.', 'manny-wenas-seo' ),
-			'slugHint'       => __( 'URL control focused. Press Enter to edit the slug in WordPress.', 'manny-wenas-seo' ),
-			'slugOpened'     => __( 'Opened the WordPress post settings. The URL control is under Summary.', 'manny-wenas-seo' ),
-			'slugMissing'    => __( 'WordPress shows an editable permalink only once the post has a title and the site uses pretty permalinks.', 'manny-wenas-seo' ),
 			'noIntro'        => __( 'There is no paragraph to go to yet.', 'manny-wenas-seo' ),
 			'checksScore'    => __( 'Automated checks score', 'manny-wenas-seo' ),
 			'scoreNote'      => __( 'The number summarises the automated checks below. It does not judge the quality of your writing.', 'manny-wenas-seo' ),
-			'editSlug'       => __( 'Edit the URL slug in WordPress', 'manny-wenas-seo' ),
 			/* translators: 1: heading level (H2 or H3), 2: heading text */
 			'goToHeading'    => __( 'Go to %1$s heading: %2$s', 'manny-wenas-seo' ),
 			'untitled'       => __( '(empty heading)', 'manny-wenas-seo' ),
@@ -150,7 +150,7 @@ class MWSEO_Companion {
 		wp_enqueue_script(
 			'mwseo-companion-block',
 			MWSEO_URL . 'assets/js/companion-block.js',
-			array( 'mwseo-companion-core', 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-primitives', 'wp-preferences' ),
+			array( 'mwseo-companion-core', 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-primitives', 'wp-preferences', 'wp-url' ),
 			MWSEO_VERSION,
 			true
 		);

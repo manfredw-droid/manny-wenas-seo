@@ -15,8 +15,6 @@
 		headings: { type: 'headings', label: 'showHeadings' },
 		title_keyphrase: { type: 'field', id: 'mwseo_title', label: 'seoTitle', skipWhenOwned: true },
 		desc_keyphrase: { type: 'field', id: 'mwseo_desc', label: 'metaDesc', skipWhenOwned: true },
-		slug_keyphrase: { type: 'slug', label: 'slug' },
-		clean_slug: { type: 'slug', label: 'slug' },
 		related_body: { type: 'field', id: 'mwseo_related_0', label: 'related' }
 	};
 

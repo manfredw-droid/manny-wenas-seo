@@ -240,7 +240,7 @@ msgstr ""
 msgid "N/A"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:70 includes/class-mwseo-companion.php:79 includes/class-mwseo-companion.php:97
+#: includes/class-mwseo-companion.php:70 includes/class-mwseo-companion.php:83 includes/class-mwseo-companion.php:97
 msgid "Headings"
 msgstr ""
 
@@ -264,48 +264,28 @@ msgstr ""
 msgid "Meta description"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:76
-msgid "URL slug"
-msgstr ""
-
-#: includes/class-mwseo-scorer.php:65 includes/class-mwseo-companion.php:77
+#: includes/class-mwseo-scorer.php:65 includes/class-mwseo-companion.php:82
 msgid "Related keyphrases"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:78
+#: includes/class-mwseo-companion.php:82
 msgid "Opening paragraph"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:80
+#: includes/class-mwseo-companion.php:84
 msgid "That field is not available on this screen."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:82
-msgid "URL control focused. Press Enter to edit the slug in WordPress."
-msgstr ""
-
-#: includes/class-mwseo-companion.php:83
-msgid "Opened the WordPress post settings. The URL control is under Summary."
-msgstr ""
-
-#: includes/class-mwseo-companion.php:84
-msgid "WordPress shows an editable permalink only once the post has a title and the site uses pretty permalinks."
-msgstr ""
-
-#: includes/class-mwseo-companion.php:85
+#: includes/class-mwseo-companion.php:86
 msgid "There is no paragraph to go to yet."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:86
+#: includes/class-mwseo-companion.php:87
 msgid "Automated checks score"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:87
-msgid "The number summarises the automated checks below. It does not judge the quality of your writing."
-msgstr ""
-
 #: includes/class-mwseo-companion.php:88
-msgid "Edit the URL slug in WordPress"
+msgid "The number summarises the automated checks below. It does not judge the quality of your writing."
 msgstr ""
 
 #. translators: 1: heading level (H2 or H3), 2: heading text
@@ -334,7 +314,7 @@ msgstr ""
 msgid "Title and description are managed by another SEO plugin."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:81
+#: includes/class-mwseo-companion.php:85
 msgid "That field could not be reached. Open its tab and try again."
 msgstr ""
 
@@ -1382,6 +1362,26 @@ msgstr ""
 
 #: includes/class-mwseo-companion.php:54
 msgid "No other queries to suggest."
+msgstr ""
+
+#: includes/class-mwseo-companion.php:76
+msgid "Slug"
+msgstr ""
+
+#: includes/class-mwseo-companion.php:77
+msgid "Changing the slug of a published post changes its URL. WordPress normally sends visitors from the old address to the new one."
+msgstr ""
+
+#: includes/class-mwseo-companion.php:78
+msgid "Changing the slug changes the URL. WordPress does not redirect the old address of pages or private posts, so links to it stop working."
+msgstr ""
+
+#: includes/class-mwseo-companion.php:79
+msgid "No slug yet. WordPress usually makes one from the title when the post is scheduled or published, and adds a number if it is taken."
+msgstr ""
+
+#: includes/class-mwseo-companion.php:80
+msgid "The slug cannot be edited here (for example on the front page, with plain permalinks, or without permission to publish)."
 msgstr ""
 
 #. translators: %d: post ID.

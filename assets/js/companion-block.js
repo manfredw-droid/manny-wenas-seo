@@ -139,28 +139,6 @@
 		return null;
 	}
 
-	/** Open WordPress's own document sidebar and focus its URL control. */
-	function goToNativeSlug( done ) {
-		var ep = wp.data.dispatch( 'core/edit-post' );
-		if ( ep && ep.openGeneralSidebar ) {
-			ep.openGeneralSidebar( 'edit-post/document' );
-		} else if ( wp.data.dispatch( 'core/interface' ) ) {
-			wp.data.dispatch( 'core/interface' ).enableComplementaryArea( 'core/edit-post', 'edit-post/document' );
-		}
-		var tries = 0;
-		( function look() {
-			var target = document.querySelector( '.editor-post-url__panel-toggle, .edit-post-post-url__toggle, .editor-post-url .components-button' );
-			if ( target ) {
-				target.focus();
-				done( 'slugHint' );
-			} else if ( ++tries < 15 ) {
-				setTimeout( look, 60 );
-			} else {
-				done( 'slugOpened' );
-			}
-		} )();
-	}
-
 	// --- UI -------------------------------------------------------------------
 
 	// Tabs, in the order of the writer's moment: the intent first, the structure after writing, then the packaging.
@@ -172,7 +150,7 @@
 	var FIELD_CHECKS = { title: [ 'title_keyphrase' ], desc: [ 'desc_keyphrase' ], slug: [ 'slug_keyphrase', 'clean_slug' ] };
 	var FIELD_CHECK_IDS = [].concat( FIELD_CHECKS.title, FIELD_CHECKS.desc, FIELD_CHECKS.slug );
 	// Which tab holds a field a check can jump to.
-	var FIELD_TAB = { mwseo_focus: 'focus', mwseo_related_0: 'focus', mwseo_title: 'snippet', mwseo_desc: 'snippet' };
+	var FIELD_TAB = { mwseo_focus: 'focus', mwseo_related_0: 'focus', mwseo_title: 'snippet', mwseo_desc: 'snippet', mwseo_slug: 'snippet' };
 
 	function savedTab() {
 		var prefs = wp.data.select( 'core/preferences' );
@@ -294,6 +272,101 @@
 	}
 
 	/**
+	 * The post's URL slug, edited in place, with the same behaviour as WordPress's own URL panel
+	 * (PostURL in the editor package): one value in the editor store (editPost({ slug })), shown decoded,
+	 * no local copy that could outlive a newer value. On leaving the field it is cleaned with cleanForSlug
+	 * only when what the field holds is exactly what the writer last typed in it: a value that arrived from
+	 * elsewhere meanwhile (a save, another control) is left alone. Editable under the same rule as
+	 * WordPress's panel: an editable permalink and the right to publish. Mounting, focusing and leaving
+	 * without typing write nothing.
+	 *
+	 * Unlike WordPress's panel it shows the post's own slug, not the one WordPress would generate: a draft
+	 * without a slug stays empty (WordPress's guess as a placeholder), so the field agrees with the slug
+	 * checks, which treat a missing slug as not available (Amendment 4).
+	 */
+	function SlugField( props ) {
+		var post = useSelect( function ( select ) {
+			var ed      = select( 'core/editor' );
+			var current = ed.getCurrentPost() || {};
+			var type    = select( 'core' ) && select( 'core' ).getPostType ? select( 'core' ).getPostType( ed.getCurrentPostType() ) : null;
+			var guess   = String( ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '' );
+			return {
+				raw: ed.getEditedPostAttribute( 'slug' ) || '',
+				slug: wp.url.safeDecodeURIComponent( ed.getEditedPostAttribute( 'slug' ) || '' ),
+				saving: !! ( ed.isSavingPost && ed.isSavingPost() ),
+				// Only a real suggestion: WordPress 6.4 falls back to the (numeric) post ID here.
+				suggested: guess && guess !== String( current.id ) ? wp.url.safeDecodeURIComponent( guess ) : '',
+				// Wait for the post type, as WordPress's panel does, instead of guessing.
+				typeKnown: !! type,
+				visible: !! ( type && type.viewable && current.link && ed.getPermalinkParts && ed.getPermalinkParts() ),
+				editable: !! ( ed.isPermalinkEditable && ed.isPermalinkEditable() && current._links && current._links[ 'wp:action-publish' ] ),
+				// WordPress keeps old slugs (and redirects them) only for published posts of non-hierarchical
+				// types; not for private posts, pages or other hierarchical types.
+				status: ed.getEditedPostAttribute( 'status' ),
+				hierarchical: !! ( type && type.hierarchical )
+			};
+		}, [] );
+		// What the writer last typed here, waiting to be cleaned on leaving. Any other change to the stored
+		// slug (a save, which may store it percent-encoded; another control; an undo) cancels that, even
+		// when the text shown afterwards looks the same.
+		var typed  = useRef( null );
+		useEffect( function () {
+			if ( null !== typed.current && ( post.saving || post.raw !== typed.current ) ) {
+				typed.current = null;
+			}
+		}, [ post.raw, post.saving ] );
+		var checks = el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } );
+		if ( ! post.typeKnown ) {
+			return checks;
+		}
+		if ( ! post.visible || ! post.editable ) {
+			// The checks stay visible even when the field is not offered.
+			return el( Fragment, null, el( 'p', { className: 'mwseo-cmp__note' }, t.slugNotEditable ), checks );
+		}
+		function write( value ) {
+			wp.data.dispatch( 'core/editor' ).editPost( { slug: value } );
+		}
+		var help;
+		if ( 'publish' === post.status && ! post.hierarchical ) {
+			help = t.slugPublished;
+		} else if ( 'publish' === post.status || 'private' === post.status ) {
+			help = t.slugPublishedNoRedirect;
+		} else if ( ! post.slug ) {
+			help = t.slugSuggested;
+		}
+		return el( Fragment, null,
+			el( wp.components.TextControl, {
+				id: 'mwseo_slug',
+				label: t.slugLabel,
+				value: post.slug,
+				placeholder: post.slug ? undefined : post.suggested || undefined,
+				help: help,
+				autoComplete: 'off',
+				spellCheck: false,
+				onChange: function ( next ) {
+					typed.current = next;
+					write( next );
+				},
+				onBlur: function () {
+					// Clean only the writer's own typing, still unsaved and unchanged in the store; leave a
+					// value that came from elsewhere (or from a save) untouched. The store check is the
+					// guard: the input shows the value decoded, so pasted escapes (Final%20Recap) differ
+					// from it on screen. Like WordPress's panel, clean what is shown.
+					var ed = wp.data.select( 'core/editor' );
+					if ( null !== typed.current && ed.getEditedPostAttribute( 'slug' ) === typed.current && ! ed.isSavingPost() ) {
+						var clean = wp.url.cleanForSlug( wp.url.safeDecodeURIComponent( typed.current ) );
+						if ( clean !== typed.current ) {
+							write( clean );
+						}
+					}
+					typed.current = null;
+				}
+			} ),
+			checks
+		);
+	}
+
+	/**
 	 * Snippet: the fields first, so the preview below cannot push the field being edited down. The
 	 * preview comes from the server (MWSEO_Head::preview(), the code that prints the real tags) with the
 	 * score, after the same pause in typing.
@@ -308,8 +381,7 @@
 		if ( core.cfg.ownsTitle ) {
 			return el( Fragment, null,
 				el( 'p', null, t.ownedElsewhere ),
-				el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
-				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+				el( SlugField, { res: props.res } )
 			);
 		}
 		var preview = props.res && props.res.preview;
@@ -318,8 +390,7 @@
 			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.title } ),
 			textField( meta, 'desc', t.metaDesc, t.descHelp, true ),
 			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.desc } ),
-			el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
-			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } ),
+			el( SlugField, { res: props.res } ),
 			el( 'h4', { className: 'mwseo-cmp__group' }, t.snippetLabel ),
 			preview ? el( Fragment, null,
 				el( 'div', { className: 'mwseo-cmp__snippet', role: 'group', 'aria-label': t.snippetLabel },
@@ -537,8 +608,6 @@
 				intro();
 			} else if ( action.type === 'headings' ) {
 				showHeadings();
-			} else if ( action.type === 'slug' ) {
-				goToNativeSlug( say );
 			}
 		}
 

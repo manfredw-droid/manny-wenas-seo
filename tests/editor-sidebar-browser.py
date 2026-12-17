@@ -2,7 +2,7 @@
 1.2 sidebar in a real block editor (Chrome via Playwright): tabs, preference, low-stimulus rules,
 and the snippet preview against the tags the site really prints.
 
-Usage: MWSEO_CI_ADMIN_PASSWORD=... python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 <post id> <post id without headings> [shots dir]
+Usage: MWSEO_CI_ADMIN_PASSWORD=... python3 tests/editor-sidebar-browser.py http://127.0.0.1:8080 <the five values tests/ci/editor-fixture.php prints> [shots dir]
 
 Needs a throwaway WordPress served at that URL with Manny active (see tests/ci/editor-fixture.php).
 Each check states what it proves; where a check could pass without the behaviour, a control check
@@ -11,8 +11,10 @@ next to it shows the behaviour is really there.
 import asyncio, os, re, shutil, sys
 from playwright.async_api import async_playwright
 
-BASE, POST, PLAIN = sys.argv[1].rstrip('/'), int(sys.argv[2]), int(sys.argv[3])
-SHOTS = sys.argv[4] if len(sys.argv) > 4 else ''
+BASE = sys.argv[1].rstrip('/')
+POST, PLAIN, PUBLISHED, PAGE, PRIVATE, CONTRIB_POST = (int(v) for v in sys.argv[2:8])
+TAKEN = sys.argv[8]
+SHOTS = sys.argv[9] if len(sys.argv) > 9 else ''
 PASSWORD = os.environ['MWSEO_CI_ADMIN_PASSWORD']
 TABS = ['Focus', 'Headings', 'Checks', 'Snippet', 'Advanced']
 PAUSE = 2000
@@ -31,9 +33,9 @@ def chrome():
             return shutil.which(name)
     return None
 
-async def login(page):
+async def login(page, user='admin'):
     await page.goto(BASE + '/wp-login.php')
-    await page.fill('#user_login', 'admin')
+    await page.fill('#user_login', user)
     await page.fill('#user_pass', PASSWORD)
     await page.click('#wp-submit')
     await page.wait_for_load_state('networkidle')
@@ -172,6 +174,152 @@ async def main():
         check(pv_title == real_title.strip(), f'preview title equals the printed <title> ({real_title!r})')
         check(pv_desc == real_desc.strip(), f'preview description equals the printed meta description ({real_desc[:50]!r}…)')
 
+        # The slug field (Snippet tab). It must behave like WordPress's own URL panel: one value in the editor
+        # store, shown decoded, cleaned on leaving only after a change, never writing on its own.
+        STORE_SLUG = "wp.data.select('core/editor').getEditedPostAttribute('slug')"
+        SLUG_EDITS = "(window.__slugEdits || []).length"
+        async def count_slug_edits():
+            # Record every editPost() that carries a slug, from now on.
+            await page.evaluate("""(() => { const d=wp.data.dispatch('core/editor'); if (d.__mwWrapped) { window.__slugEdits=[]; return; }
+                const orig=d.editPost; window.__slugEdits=[]; d.editPost=function(edits, opts){ if (edits && 'slug' in edits) window.__slugEdits.push(edits.slug); return orig.call(this, edits, opts); }; d.__mwWrapped=true; })()""")
+        async def slug_checks_text():
+            return await page.evaluate("""(() => { const f=document.getElementById('mwseo_slug'); const box=f && f.closest('.components-base-control');
+                const next=box && box.nextElementSibling; return next && next.matches('.mwseo-cmp__checks--field') ? next.textContent : ''; })()""")
+
+        # A draft without a slug: empty field (strictly), WordPress's title-based guess only as placeholder,
+        # and the checks say "not available"; opening, focusing and leaving without typing write nothing.
+        await count_slug_edits()
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        check(await page.evaluate(STORE_SLUG) == '' and await page.input_value('#mwseo_slug') == '', 'a draft without a slug: the field is empty')
+        check(await page.get_attribute('#mwseo_slug', 'placeholder') == 'alcaraz-beats-sinner-for-second-australian-open-title', 'the title-based guess is only a placeholder')
+        check('not available' in (await slug_checks_text()), 'and the slug checks right under it say the slug is not available yet')
+        await page.locator('#mwseo_slug').focus()
+        await page.locator('#mwseo_title').focus()
+        check(await page.evaluate(SLUG_EDITS) == 0 and not await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'mounting, focusing and leaving without typing dispatch no slug edit at all')
+
+        # Typing writes the store; leaving cleans like WordPress.
+        await page.fill('#mwseo_slug', 'Alcaraz Wins AO 2027!')
+        check(await page.evaluate(STORE_SLUG) == 'Alcaraz Wins AO 2027!' and await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'typing writes WordPress\'s own slug (unsaved edit)')
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STORE_SLUG) == 'alcaraz-wins-ao-2027' and await page.input_value('#mwseo_slug') == 'alcaraz-wins-ao-2027', 'leaving the field cleans the slug as WordPress does')
+        await page.wait_for_timeout(PAUSE + 2500)
+        after = await slug_checks_text()
+        check('not available' not in after and 'slug' in after.lower(), 'after the pause the checks under the field judge the new slug: ' + after[:60])
+
+        # A newer value from elsewhere (another control, a save) while the field has focus: shown at once and
+        # left exactly as it is on leaving, even though cleaning would change it (capitals, space, emoji).
+        await page.locator('#mwseo_slug').focus()
+        await page.keyboard.type('x')
+        await count_slug_edits()
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'Set Elsewhere 🎾' })")
+        await page.wait_for_timeout(100)
+        check(await page.input_value('#mwseo_slug') == 'Set Elsewhere 🎾', 'a change made elsewhere shows in the field at once, also while it has focus')
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STORE_SLUG) == 'Set Elsewhere 🎾' and await page.evaluate(SLUG_EDITS) == 1,
+              'leaving the field does not touch a value that came from elsewhere (only that one edit recorded)')
+        # Pasted URL escapes: shown decoded, and cleaned on leaving like any other typing.
+        await page.locator('#mwseo_slug').fill('')
+        await page.locator('#mwseo_slug').focus()
+        await page.keyboard.insert_text('Final%20Recap')
+        await page.wait_for_timeout(100)
+        shown = await page.input_value('#mwseo_slug')
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(shown == 'Final Recap' and await page.evaluate(STORE_SLUG) == 'final-recap', f'pasted Final%20Recap: shown as {shown!r}, cleaned on leaving to final-recap')
+        # Typed, replaced elsewhere, then restored to the same text without a keystroke: no longer the
+        # writer's typing, so leaving leaves it.
+        await page.fill('#mwseo_slug', 'Restore Me')
+        await count_slug_edits()
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'other' })")
+        await page.wait_for_timeout(100)
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'Restore Me' })")
+        await page.wait_for_timeout(100)
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STORE_SLUG) == 'Restore Me' and await page.evaluate(SLUG_EDITS) == 2,
+              'typed, replaced and restored elsewhere: leaving the field writes nothing')
+        # Typed, then saved while the field keeps focus (the save shortcut): WordPress stores the emoji
+        # percent-encoded and the field shows the same text decoded. Leaving must not clean the saved slug.
+        # Only discriminating where the client cleaner strips emoji (WordPress 6.4, run in CI); trunk's
+        # cleaner keeps them, like the server. Checked locally against a 6.4-like cleaner: fails on c66defc.
+        await page.fill('#mwseo_slug', 'final-🎾')
+        await count_slug_edits()
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        saved_raw = await page.evaluate(STORE_SLUG)
+        same_text = await page.input_value('#mwseo_slug') == 'final-🎾' and await page.evaluate("document.activeElement.id") == 'mwseo_slug'
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(same_text and saved_raw != 'final-🎾' and await page.evaluate(STORE_SLUG) == saved_raw and await page.evaluate(SLUG_EDITS) == 0,
+              f'typed, saved with focus ({saved_raw}), then left: the saved slug stays, nothing written')
+        await page.fill('#mwseo_slug', 'alcaraz-wins-ao-2027')
+        await page.locator('#mwseo_title').focus()
+
+        # Collision: a taken slug is saved with a suffix, and the field shows exactly what was stored.
+        await page.fill('#mwseo_slug', TAKEN)
+        await page.locator('#mwseo_title').focus()
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        stored = await page.evaluate("wp.data.select('core/editor').getCurrentPost().slug")
+        check(stored == TAKEN + '-2' and await page.input_value('#mwseo_slug') == stored, f'a taken slug is stored with a suffix and the field shows it ({stored})')
+
+        # Non-Latin slug: shown decoded, stored encoded by WordPress, and editing it does not damage it.
+        await page.fill('#mwseo_slug', 'ジャパン決勝')
+        await page.locator('#mwseo_title').focus()
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        encoded = await page.evaluate("wp.data.select('core/editor').getCurrentPost().slug")
+        await load_editor(page)
+        await count_slug_edits()
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        check('%' in encoded and await page.input_value('#mwseo_slug') == 'ジャパン決勝', f'a non-Latin slug is stored encoded ({encoded[:24]}…) and shown readable')
+        check(await page.evaluate(SLUG_EDITS) == 0 and not await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'reopening the editor writes no slug')
+        await page.locator('#mwseo_slug').focus()
+        await page.keyboard.press('End')
+        await page.keyboard.type('-recap')
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STORE_SLUG) == 'ジャパン決勝-recap', 'adding to a non-Latin slug keeps its characters (no percent signs stripped)')
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        await load_editor(page)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        check(await page.input_value('#mwseo_slug') == 'ジャパン決勝-recap', 'the extended non-Latin slug survives saving and reloading')
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'alcaraz-wins-ao-2027' })")
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost()", timeout=30000)
+        check(await page.locator('.mwseo-cmp__slug button, button:has-text("Edit the URL slug")').count() == 0, 'no more link to WordPress\'s own URL panel')
+
+        # Published post and published page: the line under the field fits the post type.
+        for post_id, wanted, label in ((PUBLISHED, 'normally sends visitors', 'published post'), (PAGE, 'does not redirect', 'published page'), (PRIVATE, 'does not redirect', 'private post')):
+            await load_editor(page, post_id)
+            await open_sidebar(page)
+            await tab(page, 'Snippet').click()
+            await page.wait_for_timeout(300)
+            help_text = await page.evaluate("(() => { const f=document.getElementById('mwseo_slug'); const id=f && f.getAttribute('aria-describedby'); const h=id && document.getElementById(id); return h ? h.textContent : ''; })()")
+            check(wanted in help_text, f'{label}: the help under the slug field, linked to it, says: {help_text[:70]}')
+
+        # Scheduling a draft without a slug: WordPress makes the slug on that save; the field shows it.
+        await load_editor(page, PLAIN)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        before_sched = await page.input_value('#mwseo_slug')
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ status: 'future', date: new Date(Date.now() + 30*86400000).toISOString() })")
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        sched, sched_status = await page.evaluate("[wp.data.select('core/editor').getCurrentPost().slug, wp.data.select('core/editor').getCurrentPost().status]")
+        check(sched_status == 'future' and before_sched == '' and sched.startswith('a-post-without-subheadings') and await page.input_value('#mwseo_slug') == sched, f'scheduling a draft without a slug: WordPress makes one ({sched}) and the field shows it')
+        await load_editor(page)
+        await open_sidebar(page)
+
         # Low stimulus: no red anywhere (all tabs, pseudo-elements included), no badge, quiet while typing.
         RED = """(() => { const out=[]; const red=v=>{const m=(v||'').match(/rgba?\\((\\d+), (\\d+), (\\d+)/); return m && +m[1]>180 && +m[2]<90 && +m[3]<90;};
             document.querySelectorAll('.mwseo-cmp, .mwseo-cmp *').forEach(e=>{[null,'::before','::after'].forEach(ps=>{const c=getComputedStyle(e,ps);
@@ -301,6 +449,20 @@ async def main():
         await page.locator('.mwseo-cmp__go', has_text='Headings').first.click()
         await page.wait_for_timeout(600)
         check(await page.evaluate("document.activeElement.className") == 'mwseo-cmp__empty' and await page.evaluate(ARIA) == 'Headings', 'Go to: Headings without headings focuses the "no headings yet" line')
+        await ctx.close()
+
+        # A contributor cannot publish: WordPress offers no slug control for their draft, and neither does Manny.
+        ctx = await browser.new_context(viewport={'width': 1280, 'height': 900})
+        page = await ctx.new_page()
+        await login(page, 'mwseo-contributor')
+        await load_editor(page, CONTRIB_POST)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        found = await page.evaluate("""(() => { const n=[...document.querySelectorAll('.mwseo-cmp__panel .mwseo-cmp__note')].find(e => /cannot be edited here/.test(e.textContent));
+            const next=n && n.nextElementSibling; return [!!n, next && next.matches('.mwseo-cmp__checks--field') ? next.textContent : '']; })()""")
+        check(await page.locator('#mwseo_slug').count() == 0 and found[0] and 'slug' in found[1].lower(),
+              'contributor: no slug field, a line saying why, and the slug checks right under it: ' + found[1][:50])
         await ctx.close()
 
         # 600 px high: the overview scrolls along; a focused field stays in view and uncovered.
