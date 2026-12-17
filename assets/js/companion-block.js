@@ -291,7 +291,9 @@
 			var type    = select( 'core' ) && select( 'core' ).getPostType ? select( 'core' ).getPostType( ed.getCurrentPostType() ) : null;
 			var guess   = String( ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '' );
 			return {
+				raw: ed.getEditedPostAttribute( 'slug' ) || '',
 				slug: wp.url.safeDecodeURIComponent( ed.getEditedPostAttribute( 'slug' ) || '' ),
+				saving: !! ( ed.isSavingPost && ed.isSavingPost() ),
 				// Only a real suggestion: WordPress 6.4 falls back to the (numeric) post ID here.
 				suggested: guess && guess !== String( current.id ) ? wp.url.safeDecodeURIComponent( guess ) : '',
 				// Wait for the post type, as WordPress's panel does, instead of guessing.
@@ -304,7 +306,15 @@
 				hierarchical: !! ( type && type.hierarchical )
 			};
 		}, [] );
+		// What the writer last typed here, waiting to be cleaned on leaving. Any other change to the stored
+		// slug (a save, which may store it percent-encoded; another control; an undo) cancels that, even
+		// when the text shown afterwards looks the same.
 		var typed  = useRef( null );
+		useEffect( function () {
+			if ( null !== typed.current && ( post.saving || post.raw !== typed.current ) ) {
+				typed.current = null;
+			}
+		}, [ post.raw, post.saving ] );
 		var checks = el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } );
 		if ( ! post.typeKnown ) {
 			return checks;
@@ -338,8 +348,11 @@
 					write( next );
 				},
 				onBlur: function ( event ) {
-					// Clean only the writer's own typing; leave a value that came from elsewhere untouched.
-					if ( null !== typed.current && event.target.value === typed.current ) {
+					// Clean only the writer's own typing, still unsaved and unchanged in the store; leave a
+					// value that came from elsewhere (or from a save) untouched.
+					var ed = wp.data.select( 'core/editor' );
+					if ( null !== typed.current && event.target.value === typed.current &&
+						ed.getEditedPostAttribute( 'slug' ) === typed.current && ! ed.isSavingPost() ) {
 						var clean = wp.url.cleanForSlug( typed.current );
 						if ( clean !== typed.current ) {
 							write( clean );

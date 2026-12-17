@@ -220,6 +220,32 @@ async def main():
         await page.wait_for_timeout(200)
         check(await page.evaluate(STORE_SLUG) == 'Set Elsewhere 🎾' and await page.evaluate(SLUG_EDITS) == 1,
               'leaving the field does not touch a value that came from elsewhere (only that one edit recorded)')
+        # Typed, replaced elsewhere, then restored to the same text without a keystroke: no longer the
+        # writer's typing, so leaving leaves it.
+        await page.fill('#mwseo_slug', 'Restore Me')
+        await count_slug_edits()
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'other' })")
+        await page.wait_for_timeout(100)
+        await page.evaluate("wp.data.dispatch('core/editor').editPost({ slug: 'Restore Me' })")
+        await page.wait_for_timeout(100)
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STORE_SLUG) == 'Restore Me' and await page.evaluate(SLUG_EDITS) == 2,
+              'typed, replaced and restored elsewhere: leaving the field writes nothing')
+        # Typed, then saved while the field keeps focus (the save shortcut): WordPress stores the emoji
+        # percent-encoded and the field shows the same text decoded. Leaving must not clean the saved slug.
+        # Only discriminating where the client cleaner strips emoji (WordPress 6.4, run in CI); trunk's
+        # cleaner keeps them, like the server. Checked locally against a 6.4-like cleaner: fails on c66defc.
+        await page.fill('#mwseo_slug', 'final-🎾')
+        await count_slug_edits()
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        saved_raw = await page.evaluate(STORE_SLUG)
+        same_text = await page.input_value('#mwseo_slug') == 'final-🎾' and await page.evaluate("document.activeElement.id") == 'mwseo_slug'
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(same_text and saved_raw != 'final-🎾' and await page.evaluate(STORE_SLUG) == saved_raw and await page.evaluate(SLUG_EDITS) == 0,
+              f'typed, saved with focus ({saved_raw}), then left: the saved slug stays, nothing written')
         await page.fill('#mwseo_slug', 'alcaraz-wins-ao-2027')
         await page.locator('#mwseo_title').focus()
 
@@ -280,8 +306,8 @@ async def main():
         await page.evaluate("wp.data.dispatch('core/editor').editPost({ status: 'future', date: new Date(Date.now() + 30*86400000).toISOString() })")
         await page.evaluate("wp.data.dispatch('core/editor').savePost()")
         await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
-        sched = await page.evaluate("wp.data.select('core/editor').getCurrentPost().slug")
-        check(before_sched == '' and sched.startswith('a-post-without-subheadings') and await page.input_value('#mwseo_slug') == sched, f'scheduling a draft without a slug: WordPress makes one ({sched}) and the field shows it')
+        sched, sched_status = await page.evaluate("[wp.data.select('core/editor').getCurrentPost().slug, wp.data.select('core/editor').getCurrentPost().status]")
+        check(sched_status == 'future' and before_sched == '' and sched.startswith('a-post-without-subheadings') and await page.input_value('#mwseo_slug') == sched, f'scheduling a draft without a slug: WordPress makes one ({sched}) and the field shows it')
         await load_editor(page)
         await open_sidebar(page)
 
@@ -424,8 +450,10 @@ async def main():
         await open_sidebar(page)
         await tab(page, 'Snippet').click()
         await page.wait_for_timeout(300)
-        note = await page.locator('.mwseo-cmp__panel').inner_text()
-        check(await page.locator('#mwseo_slug').count() == 0 and 'cannot be edited here' in note and 'slug' in note.lower(), 'contributor: no slug field, a line saying why, slug checks still shown')
+        found = await page.evaluate("""(() => { const n=[...document.querySelectorAll('.mwseo-cmp__panel .mwseo-cmp__note')].find(e => /cannot be edited here/.test(e.textContent));
+            const next=n && n.nextElementSibling; return [!!n, next && next.matches('.mwseo-cmp__checks--field') ? next.textContent : '']; })()""")
+        check(await page.locator('#mwseo_slug').count() == 0 and found[0] and 'slug' in found[1].lower(),
+              'contributor: no slug field, a line saying why, and the slug checks right under it: ' + found[1][:50])
         await ctx.close()
 
         # 600 px high: the overview scrolls along; a focused field stays in view and uncovered.
