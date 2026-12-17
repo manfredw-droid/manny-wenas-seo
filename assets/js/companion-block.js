@@ -347,13 +347,14 @@
 					typed.current = next;
 					write( next );
 				},
-				onBlur: function ( event ) {
+				onBlur: function () {
 					// Clean only the writer's own typing, still unsaved and unchanged in the store; leave a
-					// value that came from elsewhere (or from a save) untouched.
+					// value that came from elsewhere (or from a save) untouched. The store check is the
+					// guard: the input shows the value decoded, so pasted escapes (Final%20Recap) differ
+					// from it on screen. Like WordPress's panel, clean what is shown.
 					var ed = wp.data.select( 'core/editor' );
-					if ( null !== typed.current && event.target.value === typed.current &&
-						ed.getEditedPostAttribute( 'slug' ) === typed.current && ! ed.isSavingPost() ) {
-						var clean = wp.url.cleanForSlug( typed.current );
+					if ( null !== typed.current && ed.getEditedPostAttribute( 'slug' ) === typed.current && ! ed.isSavingPost() ) {
+						var clean = wp.url.cleanForSlug( wp.url.safeDecodeURIComponent( typed.current ) );
 						if ( clean !== typed.current ) {
 							write( clean );
 						}

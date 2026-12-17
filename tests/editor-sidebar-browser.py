@@ -220,6 +220,15 @@ async def main():
         await page.wait_for_timeout(200)
         check(await page.evaluate(STORE_SLUG) == 'Set Elsewhere 🎾' and await page.evaluate(SLUG_EDITS) == 1,
               'leaving the field does not touch a value that came from elsewhere (only that one edit recorded)')
+        # Pasted URL escapes: shown decoded, and cleaned on leaving like any other typing.
+        await page.locator('#mwseo_slug').fill('')
+        await page.locator('#mwseo_slug').focus()
+        await page.keyboard.insert_text('Final%20Recap')
+        await page.wait_for_timeout(100)
+        shown = await page.input_value('#mwseo_slug')
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(shown == 'Final Recap' and await page.evaluate(STORE_SLUG) == 'final-recap', f'pasted Final%20Recap: shown as {shown!r}, cleaned on leaving to final-recap')
         # Typed, replaced elsewhere, then restored to the same text without a keystroke: no longer the
         # writer's typing, so leaving leaves it.
         await page.fill('#mwseo_slug', 'Restore Me')
