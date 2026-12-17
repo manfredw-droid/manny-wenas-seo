@@ -1429,3 +1429,25 @@ msgstr ""
 #: includes/class-mwseo-overview.php:604
 msgid "Both days included, in the site’s time zone. Either may be left empty."
 msgstr ""
+
+#: includes/class-mwseo-overview.php:627
+msgid "A template variable is left in the text"
+msgstr ""
+
+#. translators: 1: minimum, 2: maximum number of characters.
+#: includes/class-mwseo-overview.php:629
+msgid "SEO title is not %1$d–%2$d characters"
+msgstr ""
+
+#. translators: 1: minimum, 2: maximum number of characters.
+#: includes/class-mwseo-overview.php:631
+msgid "Description is not %1$d–%2$d characters"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:670
+msgid "Check stored SEO titles and descriptions"
+msgstr ""
+
+#: includes/class-mwseo-overview.php:677
+msgid "Only values stored by Manny Wenas SEO are checked. A field that is not set is found with the filters above."
+msgstr ""
