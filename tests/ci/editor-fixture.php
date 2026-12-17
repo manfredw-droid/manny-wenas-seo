@@ -3,7 +3,7 @@
  * CI helper: a post to open in the block editor, and the admin password from MWSEO_CI_ADMIN_PASSWORD.
  *
  * Usage: MWSEO_PREFIX=... MWSEO_CI_ADMIN_PASSWORD=... php tests/ci/editor-fixture.php /path/to/wordpress
- * Prints two post IDs: one with headings, one without. Throwaway CI sites only.
+ * Prints: post with headings, post without, published post, published page, and a taken slug. Throwaway CI sites only.
  */
 if ( 'cli' !== PHP_SAPI || empty( $argv[1] ) || '' === (string) getenv( 'MWSEO_CI_ADMIN_PASSWORD' ) ) {
 	fwrite( STDERR, "Usage: MWSEO_CI_ADMIN_PASSWORD=... php tests/ci/editor-fixture.php /path/to/wordpress\n" );
@@ -53,4 +53,10 @@ $mwseo_ci_plain = wp_insert_post(
 	)
 );
 update_post_meta( $mwseo_ci_plain, '_mwseo_focus', 'subheadings' );
-echo (int) $mwseo_ci_id . ' ' . (int) $mwseo_ci_plain;
+// For the slug field: a published post, a published page (no old-slug redirects for pages), and a
+// published post whose slug is taken, so saving the same slug elsewhere gets a suffix.
+$mwseo_ci_run = substr( md5( uniqid( '', true ) ), 0, 6 );
+$mwseo_ci_pub = wp_insert_post( array( 'post_title' => 'A published post', 'post_content' => '<!-- wp:paragraph --><p>Published text.</p><!-- /wp:paragraph -->', 'post_status' => 'publish', 'post_author' => 1, 'post_name' => 'published-' . $mwseo_ci_run ) );
+$mwseo_ci_page = wp_insert_post( array( 'post_title' => 'A published page', 'post_type' => 'page', 'post_content' => '<!-- wp:paragraph --><p>Page text.</p><!-- /wp:paragraph -->', 'post_status' => 'publish', 'post_author' => 1, 'post_name' => 'page-' . $mwseo_ci_run ) );
+wp_insert_post( array( 'post_title' => 'Slug taken', 'post_content' => 'x', 'post_status' => 'publish', 'post_author' => 1, 'post_name' => 'taken-' . $mwseo_ci_run ) );
+echo (int) $mwseo_ci_id . ' ' . (int) $mwseo_ci_plain . ' ' . (int) $mwseo_ci_pub . ' ' . (int) $mwseo_ci_page . ' taken-' . $mwseo_ci_run;

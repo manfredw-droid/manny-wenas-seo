@@ -240,7 +240,7 @@ msgstr ""
 msgid "N/A"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:70 includes/class-mwseo-companion.php:83 includes/class-mwseo-companion.php:97
+#: includes/class-mwseo-companion.php:70 includes/class-mwseo-companion.php:84 includes/class-mwseo-companion.php:98
 msgid "Headings"
 msgstr ""
 
@@ -268,107 +268,107 @@ msgstr ""
 msgid "URL slug"
 msgstr ""
 
-#: includes/class-mwseo-scorer.php:65 includes/class-mwseo-companion.php:81
+#: includes/class-mwseo-scorer.php:65 includes/class-mwseo-companion.php:82
 msgid "Related keyphrases"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:82
+#: includes/class-mwseo-companion.php:83
 msgid "Opening paragraph"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:84
+#: includes/class-mwseo-companion.php:85
 msgid "That field is not available on this screen."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:86
+#: includes/class-mwseo-companion.php:87
 msgid "There is no paragraph to go to yet."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:87
+#: includes/class-mwseo-companion.php:88
 msgid "Automated checks score"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:88
+#: includes/class-mwseo-companion.php:89
 msgid "The number summarises the automated checks below. It does not judge the quality of your writing."
 msgstr ""
 
 #. translators: 1: heading level (H2 or H3), 2: heading text
-#: includes/class-mwseo-companion.php:90
+#: includes/class-mwseo-companion.php:91
 #, php-format
 msgid "Go to %1$s heading: %2$s"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:91
+#: includes/class-mwseo-companion.php:92
 msgid "(empty heading)"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:92
+#: includes/class-mwseo-companion.php:93
 msgid "H2"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:93
+#: includes/class-mwseo-companion.php:94
 msgid "H3"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:94
+#: includes/class-mwseo-companion.php:95
 msgid "Open the Manny Wenas SEO companion"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:95
+#: includes/class-mwseo-companion.php:96
 msgid "Title and description are managed by another SEO plugin."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:85
+#: includes/class-mwseo-companion.php:86
 msgid "That field could not be reached. Open its tab and try again."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:96
+#: includes/class-mwseo-companion.php:97
 msgid "Focus"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:98 includes/class-mwseo-companion.php:103
+#: includes/class-mwseo-companion.php:99 includes/class-mwseo-companion.php:104
 msgid "Checks"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:99
+#: includes/class-mwseo-companion.php:100
 msgid "Snippet"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:100
+#: includes/class-mwseo-companion.php:101
 msgid "Advanced"
 msgstr ""
 
 #. translators: 1: number of H2 headings, 2: number of H3 headings
-#: includes/class-mwseo-companion.php:102
+#: includes/class-mwseo-companion.php:103
 #, php-format
 msgid "%1$d H2 · %2$d H3"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:104
+#: includes/class-mwseo-companion.php:105
 msgid "Search result preview"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:105
+#: includes/class-mwseo-companion.php:106
 msgid "No description: search engines choose text from the page."
 msgstr ""
 
 #. translators: %d: number of characters
-#: includes/class-mwseo-companion.php:107
+#: includes/class-mwseo-companion.php:108
 #, php-format
 msgid "Title: %d characters"
 msgstr ""
 
 #. translators: %d: number of characters
-#: includes/class-mwseo-companion.php:109
+#: includes/class-mwseo-companion.php:110
 #, php-format
 msgid "Description: %d characters"
 msgstr ""
 
-#: includes/class-mwseo-companion.php:110
+#: includes/class-mwseo-companion.php:111
 msgid "Often shown in full up to about 60 characters."
 msgstr ""
 
-#: includes/class-mwseo-companion.php:111
+#: includes/class-mwseo-companion.php:112
 msgid "Often shown in full up to about 155 characters."
 msgstr ""
 
@@ -1373,15 +1373,19 @@ msgid "Slug"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:78
-msgid "Changing the slug of a published post changes its URL. WordPress redirects the old address."
+msgid "Changing the slug of a published post changes its URL. WordPress normally sends visitors from the old address to the new one."
 msgstr ""
 
 #: includes/class-mwseo-companion.php:79
-msgid "No slug yet. Without one, WordPress makes it from the title when the post is published."
+msgid "Changing the slug changes the URL. WordPress does not redirect old addresses of pages, so links to the old one stop working."
 msgstr ""
 
 #: includes/class-mwseo-companion.php:80
-msgid "This post has no editable slug (for example the front page, or a site without pretty permalinks)."
+msgid "No slug yet. WordPress usually makes one from the title when the post is scheduled or published, and adds a number if it is taken."
+msgstr ""
+
+#: includes/class-mwseo-companion.php:81
+msgid "The slug cannot be edited here (for example on the front page, with plain permalinks, or without permission to publish)."
 msgstr ""
 
 #. translators: %d: post ID.

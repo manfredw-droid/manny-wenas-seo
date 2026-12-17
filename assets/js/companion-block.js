@@ -272,53 +272,70 @@
 	}
 
 	/**
-	 * The post's URL slug, edited in place. It writes WordPress's own slug in the editor store
-	 * (editPost({ slug })), exactly what WordPress's URL panel writes: one slug, one writer, saved with the
-	 * post. While typing the text is kept as typed; on leaving the field it is cleaned the way WordPress
-	 * cleans it. Mounting writes nothing.
+	 * The post's URL slug, edited in place, with the same behaviour as WordPress's own URL panel
+	 * (PostURL in the editor package): one value in the editor store (editPost({ slug })), shown decoded,
+	 * no local copy that could outlive a newer value, and cleaned with cleanForSlug on leaving the field
+	 * only when the writer changed it since entering. Editable under the same rule as WordPress's panel:
+	 * an editable permalink and the right to publish. Mounting, focusing and leaving without typing write
+	 * nothing.
+	 *
+	 * Unlike WordPress's panel it shows the post's own slug, not the one WordPress would generate: a draft
+	 * without a slug stays empty (WordPress's guess as a placeholder), so the field agrees with the slug
+	 * checks, which treat a missing slug as not available (Amendment 4).
 	 */
 	function SlugField( props ) {
 		var post = useSelect( function ( select ) {
-			var ed = select( 'core/editor' );
-			// The post's own slug; a new draft has none yet. What WordPress would make from the title is only
-			// shown as a placeholder, so the field agrees with the slug checks ("not available yet").
+			var ed      = select( 'core/editor' );
+			var current = ed.getCurrentPost() || {};
+			var type    = select( 'core' ) && select( 'core' ).getPostType ? select( 'core' ).getPostType( ed.getCurrentPostType() ) : null;
+			var guess   = ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '';
 			return {
-				slug: ed.getEditedPostAttribute( 'slug' ) || '',
-				suggested: ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '',
-				editable: ed.isPermalinkEditable ? ed.isPermalinkEditable() : true,
-				published: ed.isCurrentPostPublished ? ed.isCurrentPostPublished() : false
+				slug: wp.url.safeDecodeURIComponent( ed.getEditedPostAttribute( 'slug' ) || '' ),
+				// Only a real suggestion: some WordPress versions fall back to the post ID here.
+				suggested: guess && guess !== String( current.id ) ? wp.url.safeDecodeURIComponent( guess ) : '',
+				visible: !! ( current.link && ed.getPermalinkParts && ed.getPermalinkParts() && ( ! type || type.viewable !== false ) ),
+				editable: !! ( ed.isPermalinkEditable && ed.isPermalinkEditable() && current._links && current._links[ 'wp:action-publish' ] ),
+				published: ed.isCurrentPostPublished ? ed.isCurrentPostPublished() : false,
+				hierarchical: !! ( type && type.hierarchical )
 			};
 		}, [] );
-		var typing = useState( null ), local = typing[ 0 ], setLocal = typing[ 1 ];
-		if ( ! post.editable ) {
-			return el( 'p', { className: 'mwseo-cmp__note' }, t.slugNotEditable );
+		var atFocus = useRef( null );
+		var checks  = el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } );
+		if ( ! post.visible || ! post.editable ) {
+			// The checks stay visible even when the field is not offered.
+			return el( Fragment, null, el( 'p', { className: 'mwseo-cmp__note' }, t.slugNotEditable ), checks );
 		}
 		function write( value ) {
 			wp.data.dispatch( 'core/editor' ).editPost( { slug: value } );
+		}
+		var help;
+		if ( post.published ) {
+			// WordPress redirects old slugs of posts, not of pages or other hierarchical types.
+			help = post.hierarchical ? t.slugPublishedNoRedirect : t.slugPublished;
+		} else if ( ! post.slug ) {
+			help = t.slugSuggested;
 		}
 		return el( Fragment, null,
 			el( wp.components.TextControl, {
 				id: 'mwseo_slug',
 				label: t.slugLabel,
-				value: null !== local ? local : post.slug,
-				placeholder: post.slug ? undefined : post.suggested,
-				help: post.published ? t.slugPublished : ( post.slug ? undefined : t.slugSuggested ),
-				onChange: function ( next ) {
-					setLocal( next );
-					write( next );
+				value: post.slug,
+				placeholder: post.slug ? undefined : post.suggested || undefined,
+				help: help,
+				autoComplete: 'off',
+				spellCheck: false,
+				onChange: write,
+				onFocus: function ( event ) {
+					atFocus.current = event.target.value;
 				},
-				onBlur: function () {
-					if ( null === local ) {
-						return;
+				onBlur: function ( event ) {
+					if ( event.target.value !== atFocus.current ) {
+						write( wp.url.cleanForSlug( event.target.value ) );
 					}
-					var clean = wp.url.cleanForSlug( local );
-					if ( clean !== local ) {
-						write( clean );
-					}
-					setLocal( null );
+					atFocus.current = null;
 				}
 			} ),
-			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+			checks
 		);
 	}
 
