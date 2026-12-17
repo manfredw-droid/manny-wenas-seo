@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -105,6 +105,14 @@ Terms of use: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 1.2.0 =
+* New: the editor sidebar has a compact overview on top (score, section scores, heading count) and five tabs: Focus, Headings, Checks, Snippet and Advanced. The chosen tab is remembered per user. Checks for the SEO title, meta description and slug sit directly under their field.
+* New: a search-result preview in the Snippet tab, built with the same code that prints the title and description on the site.
+* New: edit the slug in the Snippet tab. It works like WordPress's own URL panel and stays in sync with it.
+* New: SEO Overview can be filtered by publication date (from, until, or both).
+* Changed: cornerstone content is now called Hive content in the interface. Stored data, hooks, REST fields and imports from Yoast SEO and Rank Math are unchanged.
+* Improved: the sidebar is calmer: no warning colours, no counts in titles, no badge on the icon, and the analysis waits for a short pause in typing.
 
 = 1.1.0 =
 * New: SEO Overview, under the Manny Wenas SEO menu. A read-only list of published posts and pages with their SEO title, meta description and focus keyphrase, and the plugin each value comes from (Manny Wenas SEO, Yoast SEO or Rank Math). Filter by post type, status, search term, and fields that are not set. It scores nothing and changes nothing.
