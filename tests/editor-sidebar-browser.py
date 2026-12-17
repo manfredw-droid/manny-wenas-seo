@@ -172,6 +172,35 @@ async def main():
         check(pv_title == real_title.strip(), f'preview title equals the printed <title> ({real_title!r})')
         check(pv_desc == real_desc.strip(), f'preview description equals the printed meta description ({real_desc[:50]!r}…)')
 
+        # The slug is edited in the Snippet tab itself and writes WordPress's own slug: the same value in
+        # WordPress's store while typing, cleaned like WordPress on leaving the field, kept after a reload.
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        STORE_SLUG = "wp.data.select('core/editor').getEditedPostAttribute('slug')"
+        own = await page.evaluate(STORE_SLUG) or ''
+        shown, hint = await page.input_value('#mwseo_slug'), await page.get_attribute('#mwseo_slug', 'placeholder')
+        check(shown == own and (own or hint == await page.evaluate("wp.data.select('core/editor').getEditedPostSlug()")),
+              "the slug field shows the post's own slug, or (none yet) WordPress's suggestion only as placeholder: " + repr(shown or hint))
+        await page.fill('#mwseo_slug', 'Alcaraz Wins AO 2027!')
+        check(await page.evaluate(STORE_SLUG) == 'Alcaraz Wins AO 2027!' and await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"), 'typing writes WordPress\'s own slug (unsaved edit)')
+        await page.locator('#mwseo_title').focus()
+        await page.wait_for_timeout(200)
+        check(await page.evaluate(STORE_SLUG) == 'alcaraz-wins-ao-2027' and await page.input_value('#mwseo_slug') == 'alcaraz-wins-ao-2027', 'leaving the field cleans the slug as WordPress does')
+        under_slug = await page.evaluate("""(() => { const f=document.getElementById('mwseo_slug'); const box=f && f.closest('.components-base-control');
+            const next=box && box.nextElementSibling; return next && next.matches('.mwseo-cmp__checks--field') ? next.textContent : ''; })()""")
+        check('slug' in under_slug.lower(), 'the slug checks sit right under the slug field')
+        check(await page.locator('.mwseo-cmp__slug button, button:has-text("Edit the URL slug")').count() == 0, 'no more link to WordPress\'s own URL panel')
+        await page.evaluate("wp.data.dispatch('core/editor').savePost()")
+        await page.wait_for_function("!wp.data.select('core/editor').isSavingPost() && !wp.data.select('core/editor').isEditedPostDirty()", timeout=30000)
+        await load_editor(page)
+        await open_sidebar(page)
+        await tab(page, 'Snippet').click()
+        await page.wait_for_timeout(300)
+        # WordPress keeps slugs unique, so a saved slug can gain a suffix (-2); the field shows what was stored.
+        stored = await page.evaluate("wp.data.select('core/editor').getCurrentPost().slug")
+        check(stored.startswith('alcaraz-wins-ao-2027') and await page.input_value('#mwseo_slug') == stored and not await page.evaluate("wp.data.select('core/editor').isEditedPostDirty()"),
+              f'after saving and reloading the field shows the stored slug ({stored}), and opening writes nothing')
+
         # Low stimulus: no red anywhere (all tabs, pseudo-elements included), no badge, quiet while typing.
         RED = """(() => { const out=[]; const red=v=>{const m=(v||'').match(/rgba?\\((\\d+), (\\d+), (\\d+)/); return m && +m[1]>180 && +m[2]<90 && +m[3]<90;};
             document.querySelectorAll('.mwseo-cmp, .mwseo-cmp *').forEach(e=>{[null,'::before','::after'].forEach(ps=>{const c=getComputedStyle(e,ps);

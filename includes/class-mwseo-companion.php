@@ -74,18 +74,18 @@ class MWSEO_Companion {
 			'seoTitle'       => __( 'SEO title', 'manny-wenas-seo' ),
 			'metaDesc'       => __( 'Meta description', 'manny-wenas-seo' ),
 			'slug'           => __( 'URL slug', 'manny-wenas-seo' ),
+			'slugLabel'      => __( 'Slug', 'manny-wenas-seo' ),
+			'slugPublished'  => __( 'Changing the slug of a published post changes its URL. WordPress redirects the old address.', 'manny-wenas-seo' ),
+			'slugSuggested'  => __( 'No slug yet. Without one, WordPress makes it from the title when the post is published.', 'manny-wenas-seo' ),
+			'slugNotEditable' => __( 'This post has no editable slug (for example the front page, or a site without pretty permalinks).', 'manny-wenas-seo' ),
 			'related'        => __( 'Related keyphrases', 'manny-wenas-seo' ),
 			'intro'          => __( 'Opening paragraph', 'manny-wenas-seo' ),
 			'showHeadings'   => __( 'Headings', 'manny-wenas-seo' ),
 			'fieldMissing'   => __( 'That field is not available on this screen.', 'manny-wenas-seo' ),
 			'fieldHidden'    => __( 'That field could not be reached. Open its tab and try again.', 'manny-wenas-seo' ),
-			'slugHint'       => __( 'URL control focused. Press Enter to edit the slug in WordPress.', 'manny-wenas-seo' ),
-			'slugOpened'     => __( 'Opened the WordPress post settings. The URL control is under Summary.', 'manny-wenas-seo' ),
-			'slugMissing'    => __( 'WordPress shows an editable permalink only once the post has a title and the site uses pretty permalinks.', 'manny-wenas-seo' ),
 			'noIntro'        => __( 'There is no paragraph to go to yet.', 'manny-wenas-seo' ),
 			'checksScore'    => __( 'Automated checks score', 'manny-wenas-seo' ),
 			'scoreNote'      => __( 'The number summarises the automated checks below. It does not judge the quality of your writing.', 'manny-wenas-seo' ),
-			'editSlug'       => __( 'Edit the URL slug in WordPress', 'manny-wenas-seo' ),
 			/* translators: 1: heading level (H2 or H3), 2: heading text */
 			'goToHeading'    => __( 'Go to %1$s heading: %2$s', 'manny-wenas-seo' ),
 			'untitled'       => __( '(empty heading)', 'manny-wenas-seo' ),
@@ -150,7 +150,7 @@ class MWSEO_Companion {
 		wp_enqueue_script(
 			'mwseo-companion-block',
 			MWSEO_URL . 'assets/js/companion-block.js',
-			array( 'mwseo-companion-core', 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-primitives', 'wp-preferences' ),
+			array( 'mwseo-companion-core', 'wp-plugins', 'wp-edit-post', 'wp-editor', 'wp-element', 'wp-components', 'wp-data', 'wp-primitives', 'wp-preferences', 'wp-url' ),
 			MWSEO_VERSION,
 			true
 		);

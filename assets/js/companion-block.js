@@ -139,28 +139,6 @@
 		return null;
 	}
 
-	/** Open WordPress's own document sidebar and focus its URL control. */
-	function goToNativeSlug( done ) {
-		var ep = wp.data.dispatch( 'core/edit-post' );
-		if ( ep && ep.openGeneralSidebar ) {
-			ep.openGeneralSidebar( 'edit-post/document' );
-		} else if ( wp.data.dispatch( 'core/interface' ) ) {
-			wp.data.dispatch( 'core/interface' ).enableComplementaryArea( 'core/edit-post', 'edit-post/document' );
-		}
-		var tries = 0;
-		( function look() {
-			var target = document.querySelector( '.editor-post-url__panel-toggle, .edit-post-post-url__toggle, .editor-post-url .components-button' );
-			if ( target ) {
-				target.focus();
-				done( 'slugHint' );
-			} else if ( ++tries < 15 ) {
-				setTimeout( look, 60 );
-			} else {
-				done( 'slugOpened' );
-			}
-		} )();
-	}
-
 	// --- UI -------------------------------------------------------------------
 
 	// Tabs, in the order of the writer's moment: the intent first, the structure after writing, then the packaging.
@@ -172,7 +150,7 @@
 	var FIELD_CHECKS = { title: [ 'title_keyphrase' ], desc: [ 'desc_keyphrase' ], slug: [ 'slug_keyphrase', 'clean_slug' ] };
 	var FIELD_CHECK_IDS = [].concat( FIELD_CHECKS.title, FIELD_CHECKS.desc, FIELD_CHECKS.slug );
 	// Which tab holds a field a check can jump to.
-	var FIELD_TAB = { mwseo_focus: 'focus', mwseo_related_0: 'focus', mwseo_title: 'snippet', mwseo_desc: 'snippet' };
+	var FIELD_TAB = { mwseo_focus: 'focus', mwseo_related_0: 'focus', mwseo_title: 'snippet', mwseo_desc: 'snippet', mwseo_slug: 'snippet' };
 
 	function savedTab() {
 		var prefs = wp.data.select( 'core/preferences' );
@@ -294,6 +272,57 @@
 	}
 
 	/**
+	 * The post's URL slug, edited in place. It writes WordPress's own slug in the editor store
+	 * (editPost({ slug })), exactly what WordPress's URL panel writes: one slug, one writer, saved with the
+	 * post. While typing the text is kept as typed; on leaving the field it is cleaned the way WordPress
+	 * cleans it. Mounting writes nothing.
+	 */
+	function SlugField( props ) {
+		var post = useSelect( function ( select ) {
+			var ed = select( 'core/editor' );
+			// The post's own slug; a new draft has none yet. What WordPress would make from the title is only
+			// shown as a placeholder, so the field agrees with the slug checks ("not available yet").
+			return {
+				slug: ed.getEditedPostAttribute( 'slug' ) || '',
+				suggested: ed.getEditedPostSlug ? ed.getEditedPostSlug() || '' : '',
+				editable: ed.isPermalinkEditable ? ed.isPermalinkEditable() : true,
+				published: ed.isCurrentPostPublished ? ed.isCurrentPostPublished() : false
+			};
+		}, [] );
+		var typing = useState( null ), local = typing[ 0 ], setLocal = typing[ 1 ];
+		if ( ! post.editable ) {
+			return el( 'p', { className: 'mwseo-cmp__note' }, t.slugNotEditable );
+		}
+		function write( value ) {
+			wp.data.dispatch( 'core/editor' ).editPost( { slug: value } );
+		}
+		return el( Fragment, null,
+			el( wp.components.TextControl, {
+				id: 'mwseo_slug',
+				label: t.slugLabel,
+				value: null !== local ? local : post.slug,
+				placeholder: post.slug ? undefined : post.suggested,
+				help: post.published ? t.slugPublished : ( post.slug ? undefined : t.slugSuggested ),
+				onChange: function ( next ) {
+					setLocal( next );
+					write( next );
+				},
+				onBlur: function () {
+					if ( null === local ) {
+						return;
+					}
+					var clean = wp.url.cleanForSlug( local );
+					if ( clean !== local ) {
+						write( clean );
+					}
+					setLocal( null );
+				}
+			} ),
+			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+		);
+	}
+
+	/**
 	 * Snippet: the fields first, so the preview below cannot push the field being edited down. The
 	 * preview comes from the server (MWSEO_Head::preview(), the code that prints the real tags) with the
 	 * score, after the same pause in typing.
@@ -308,8 +337,7 @@
 		if ( core.cfg.ownsTitle ) {
 			return el( Fragment, null,
 				el( 'p', null, t.ownedElsewhere ),
-				el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
-				el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } )
+				el( SlugField, { res: props.res } )
 			);
 		}
 		var preview = props.res && props.res.preview;
@@ -318,8 +346,7 @@
 			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.title } ),
 			textField( meta, 'desc', t.metaDesc, t.descHelp, true ),
 			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.desc } ),
-			el( 'p', { className: 'mwseo-cmp__slug' }, el( Button, { variant: 'link', onClick: function () { goToNativeSlug( props.say ); } }, t.editSlug ) ),
-			el( FieldChecks, { res: props.res, ids: FIELD_CHECKS.slug } ),
+			el( SlugField, { res: props.res } ),
 			el( 'h4', { className: 'mwseo-cmp__group' }, t.snippetLabel ),
 			preview ? el( Fragment, null,
 				el( 'div', { className: 'mwseo-cmp__snippet', role: 'group', 'aria-label': t.snippetLabel },
@@ -538,7 +565,7 @@
 			} else if ( action.type === 'headings' ) {
 				showHeadings();
 			} else if ( action.type === 'slug' ) {
-				goToNativeSlug( say );
+				field( 'mwseo_slug' );
 			}
 		}
 
