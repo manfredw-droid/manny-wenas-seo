@@ -134,7 +134,7 @@ class MWSEO_Admin {
 							<?php self::nav_item( self::section_url( $slug ), $label, 'settings:' . $slug === $current, true ); ?>
 						<?php endforeach; ?>
 						<li class="mwseo-nav__group" id="mwseo-nav-tools"><?php esc_html_e( 'Tools', 'manny-wenas-seo' ); ?></li>
-						<?php self::nav_item( admin_url( 'admin.php?page=mw-seo-import' ), __( 'Import', 'manny-wenas-seo' ), 'import' === $current, true ); ?>
+						<?php self::nav_item( admin_url( 'admin.php?page=mw-seo-import' ), __( 'SEO Import', 'manny-wenas-seo' ), 'import' === $current, true ); ?>
 						<?php self::nav_item( admin_url( 'admin.php?page=mwseo-overview' ), __( 'SEO Overview', 'manny-wenas-seo' ), 'overview' === $current, true ); ?>
 					</ul>
 				</nav>

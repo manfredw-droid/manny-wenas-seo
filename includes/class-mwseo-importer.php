@@ -570,7 +570,7 @@ JS;
 		static::$page_hook = add_submenu_page(
 			'mwseo',
 			__( 'Import SEO Data', 'manny-wenas-seo' ),
-			__( 'Import', 'manny-wenas-seo' ),
+			__( 'SEO Import', 'manny-wenas-seo' ),
 			'manage_options',
 			'mw-seo-import',
 			array( static::class, 'render_admin_page' )

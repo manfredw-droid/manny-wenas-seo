@@ -151,7 +151,7 @@ msgid "Tools"
 msgstr ""
 
 #: includes/class-mwseo-importer.php:573 includes/class-mwseo-admin.php:137
-msgid "Import"
+msgid "SEO Import"
 msgstr ""
 
 #. translators: %d: number
