@@ -29,6 +29,23 @@ class MWSEO_Overview {
 	const FIELDS = array( 'title', 'desc', 'focus' );
 
 	/**
+	 * Health checks the filters can ask about. They look at the SEO title and meta description stored by
+	 * Manny Wenas SEO itself (the first row of the key, as get_post_meta() reads it), measured in characters.
+	 *
+	 * - variables:    a title or description still holding a template variable such as %sep% or %sitename%.
+	 * - title_length: a stored title shorter than TITLE_MIN or longer than TITLE_MAX.
+	 * - desc_length:  a stored description shorter than DESC_MIN or longer than DESC_MAX.
+	 *
+	 * A field that is not set is not a length problem: the "not set" filters already find those.
+	 */
+	const CHECKS = array( 'variables', 'title_length', 'desc_length' );
+
+	const TITLE_MIN = 50;
+	const TITLE_MAX = 60;
+	const DESC_MIN  = 120;
+	const DESC_MAX  = 155;
+
+	/**
 	 * Hook suffix of the page.
 	 *
 	 * @var string
@@ -106,6 +123,15 @@ class MWSEO_Overview {
 				}
 			}
 		}
+		$checks = array();
+		if ( isset( $raw['check'] ) ) {
+			foreach ( (array) $raw['check'] as $check ) {
+				$check = sanitize_key( $check );
+				if ( in_array( $check, self::CHECKS, true ) ) {
+					$checks[ $check ] = $check;
+				}
+			}
+		}
 		$per_page = isset( $raw['per_page'] ) ? absint( $raw['per_page'] ) : self::PER_PAGE;
 		if ( $per_page < 1 ) {
 			$per_page = self::PER_PAGE;
@@ -116,7 +142,8 @@ class MWSEO_Overview {
 			'post_status' => $status,
 			's'           => isset( $raw['s'] ) ? trim( sanitize_text_field( $raw['s'] ) ) : '',
 			'missing'     => array_values( $missing ),
-			'paged'       => isset( $raw['paged'] ) ? max( 1, absint( $raw['paged'] ) ) : 1,
+			'checks'      => array_values( $checks ),
+			'paged'      => isset( $raw['paged'] ) ? max( 1, absint( $raw['paged'] ) ) : 1,
 			'per_page'    => min( self::MAX_PER_PAGE, $per_page ),
 			'date_from'   => $date_from,
 			'date_to'     => $date_to,
@@ -314,7 +341,41 @@ class MWSEO_Overview {
 		foreach ( $args['missing'] as $field ) {
 			$sql .= ' AND NOT ' . self::set_sql( $field, "{$wpdb->posts}.ID" );
 		}
+		foreach ( ! empty( $args['checks'] ) ? $args['checks'] : array() as $check ) {
+			$sql .= ' AND ' . self::check_sql( $check, "{$wpdb->posts}.ID" );
+		}
 		return $sql;
+	}
+
+	/**
+	 * SQL condition for one health check (see CHECKS). Looks at our own stored values only.
+	 *
+	 * Lengths are counted in characters (CHAR_LENGTH), the way mb_strlen() counts a UTF-8 string. The % signs
+	 * are doubled because the pieces go through $wpdb->prepare() as a format string.
+	 *
+	 * @param string $check  One of CHECKS.
+	 * @param string $id_sql Post ID column, for example "wp_posts.ID".
+	 * @return string
+	 */
+	public static function check_sql( $check, $id_sql ) {
+		$length = static function ( $field, $min, $max ) use ( $id_sql ) {
+			$a     = 'mwo_chk_' . $field;
+			$extra = " AND BINARY {$a}.meta_value <> '' AND ( CHAR_LENGTH( {$a}.meta_value ) < " . (int) $min . " OR CHAR_LENGTH( {$a}.meta_value ) > " . (int) $max . ' )';
+			return self::row_sql( $a, '_mwseo_' . $field, $extra, $id_sql );
+		};
+		if ( 'title_length' === $check ) {
+			return $length( 'title', self::TITLE_MIN, self::TITLE_MAX );
+		}
+		if ( 'desc_length' === $check ) {
+			return $length( 'desc', self::DESC_MIN, self::DESC_MAX );
+		}
+		// A variable is %name% with letters, digits or underscores only, so "50% off, 100% sure" is not one.
+		$parts = array();
+		foreach ( array( 'title', 'desc' ) as $field ) {
+			$a       = 'mwo_var_' . $field;
+			$parts[] = self::row_sql( $a, '_mwseo_' . $field, " AND {$a}.meta_value REGEXP '%%[A-Za-z0-9_]+%%'", $id_sql );
+		}
+		return '( ' . implode( ' OR ', $parts ) . ' )';
 	}
 
 	/**
@@ -412,6 +473,9 @@ class MWSEO_Overview {
 		}
 		if ( $args['missing'] ) {
 			$query['missing'] = $args['missing'];
+		}
+		if ( ! empty( $args['checks'] ) ) {
+			$query['check'] = $args['checks'];
 		}
 		if ( self::PER_PAGE !== $args['per_page'] ) {
 			$query['per_page'] = $args['per_page'];
@@ -559,6 +623,13 @@ class MWSEO_Overview {
 			'desc'  => __( 'No description set', 'manny-wenas-seo' ),
 			'focus' => __( 'No keyphrase set', 'manny-wenas-seo' ),
 		);
+		$check_labels = array(
+			'variables'    => __( 'A template variable is left in the text', 'manny-wenas-seo' ),
+			/* translators: 1: minimum, 2: maximum number of characters. */
+			'title_length' => sprintf( __( 'SEO title is not %1$d–%2$d characters', 'manny-wenas-seo' ), self::TITLE_MIN, self::TITLE_MAX ),
+			/* translators: 1: minimum, 2: maximum number of characters. */
+			'desc_length'  => sprintf( __( 'Description is not %1$d–%2$d characters', 'manny-wenas-seo' ), self::DESC_MIN, self::DESC_MAX ),
+		);
 		?>
 		<form method="get" class="mwseo-card mwseo-overview__filters">
 			<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
@@ -594,6 +665,16 @@ class MWSEO_Overview {
 					</label>
 				<?php endforeach; ?>
 				<span class="description"><?php esc_html_e( 'Several choices must all apply.', 'manny-wenas-seo' ); ?></span>
+			</fieldset>
+			<fieldset>
+				<legend><?php esc_html_e( 'Check stored SEO titles and descriptions', 'manny-wenas-seo' ); ?></legend>
+				<?php foreach ( $check_labels as $check => $label ) : ?>
+					<label class="mwseo-overview__check">
+						<input type="checkbox" name="check[]" value="<?php echo esc_attr( $check ); ?>" <?php checked( in_array( $check, $args['checks'], true ) ); ?>>
+						<?php echo esc_html( $label ); ?>
+					</label>
+				<?php endforeach; ?>
+				<span class="description"><?php esc_html_e( 'Only values stored by Manny Wenas SEO are checked. A field that is not set is found with the filters above.', 'manny-wenas-seo' ); ?></span>
 			</fieldset>
 			<fieldset class="mwseo-overview__dates">
 				<legend><?php esc_html_e( 'Publication date', 'manny-wenas-seo' ); ?></legend>

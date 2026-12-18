@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -27,7 +27,7 @@ In the WordPress block editor, Manny Wenas SEO's sidebar shows the score and you
 * Preview and review your SEO information before saving the post.
 * Optionally connect Google Search Console to see queries associated with a post.
 
-The SEO Overview lists your published posts and pages with their SEO title, meta description and focus keyphrase, and shows where each value comes from: Manny Wenas SEO, Yoast SEO or Rank Math. Filter for posts where a field is not set. The overview only reads; it changes nothing.
+The SEO Overview lists your published posts and pages with their SEO title, meta description and focus keyphrase, and shows where each value comes from: Manny Wenas SEO, Yoast SEO or Rank Math. Filter for posts where a field is not set, or check the stored values for a leftover template variable and for titles and descriptions outside the usual length. The overview only reads; it changes nothing.
 
 The plugin also provides Open Graph and X cards, connected JSON-LD structured data, XML sitemaps, an HTML sitemap shortcode, and controls for WordPress's virtual robots.txt and llms.txt.
 
@@ -105,6 +105,10 @@ Terms of use: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 1.3.0 =
+* New: SEO Overview can check the stored SEO titles and descriptions: a template variable left in the text (such as %sep%), an SEO title that is not 50-60 characters, a description that is not 120-155 characters. Only values stored by Manny Wenas SEO are checked, and a field that is not set is not a length problem. Read-only, like the rest of the screen.
+* Changed: the Import screen of the SEO data importer is now called "SEO Import", so it is not confused with the redirect import of Manny Wenas Redirect Manager.
 
 = 1.2.0 =
 * New: the editor sidebar has a compact overview on top (score, section scores, heading count) and five tabs: Focus, Headings, Checks, Snippet and Advanced. The chosen tab is remembered per user. Checks for the SEO title, meta description and slug sit directly under their field.
