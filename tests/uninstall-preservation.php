@@ -68,7 +68,8 @@ $seed = array(
 	'_mw_seo_description' => 'Historical imported information', '_other_editorial' => 'preserve',
 );
 foreach ( array( 42, 43 ) as $id ) { $state['meta'][ $id ] = $seed + array( '_mwseo_indexnow_pinged' => '1700000000' ); }
-$configuration = array( 'org_name' => 'Author organization', 'title_template' => 'Custom template', 'post_types' => array( 'post' ), 'pro_legacy_setting' => 'preserve' );
+$configuration = array( 'org_name' => 'Author organization', 'title_template' => 'Custom template', 'post_types' => array( 'post' ), 'pro_legacy_setting' => 'preserve', 'gsc_client_id' => 'client-id-test', 'gsc_client_secret' => 'client-secret-test' );
+$configuration_after = array_merge( $configuration, array( 'gsc_client_id' => '', 'gsc_client_secret' => '' ) );
 $state['options'] = array( 'mwseo_options' => $configuration, 'mwseo_pro_options' => array( 'report_email' => 'owner@example.test' ), 'mwseo_gsc' => array( 'access_token' => 'test-only' ), 'mwseo_llms_txt' => 'cached body' );
 $caches = array( 'mwseo_sitemap_cache', 'mwseo_rewrite_missing', 'mwseo_gsc_' . md5( 'url' ), 'mwseo_trends_' . md5( 'phrase' ) );
 $retained = array( 'mwseo_gsc_extension', 'mwseo_trends_' . str_repeat( 'a', 31 ), 'mwseo_gsc_sitemap_sent', 'mwseo_pro_cache', 'other_cache' );
@@ -87,7 +88,10 @@ check( 'reactivation with stored options is not flagged as a new installation', 
 require $source . '/uninstall.php';
 foreach ( $seed as $key => $value ) { foreach ( array( 42, 43 ) as $id ) { check( $id . ' preserves ' . $key, array_key_exists( $key, $state['meta'][ $id ] ) && $state['meta'][ $id ][ $key ] === $value ); } }
 check( 'rank history preserved', $state['rank'] === $rank_before );
-check( 'configuration preserved', get_option( 'mwseo_options' ) === $configuration );
+check( 'configuration preserved, without the OAuth client id and secret', get_option( 'mwseo_options' ) === $configuration_after );
+check( 'OAuth client secret removed from configuration', '' === get_option( 'mwseo_options' )['gsc_client_secret'] && '' === get_option( 'mwseo_options' )['gsc_client_id'] );
+require $source . '/uninstall.php';
+check( 'second uninstall leaves the already-cleared configuration untouched', get_option( 'mwseo_options' ) === $configuration_after );
 check( 'extension option preserved', get_option( 'mwseo_pro_options' ) === array( 'report_email' => 'owner@example.test' ) );
 check( 'weekly runtime job removed', ! $state['cron'] );
 check( 'OAuth runtime tokens removed', false === get_option( 'mwseo_gsc' ) );

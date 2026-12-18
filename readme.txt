@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -105,6 +105,9 @@ Terms of use: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 1.3.1 =
+* Changed: uninstall now also clears the Google OAuth client ID and client secret from the plugin settings. The rest of your settings is still kept. The client secret has no use once the Search Console connection is removed, so it should not stay in the database after the plugin is gone.
 
 = 1.3.0 =
 * New: SEO Overview can check the stored SEO titles and descriptions: a template variable left in the text (such as %sep%), an SEO title that is not 50-60 characters, a description that is not 120-155 characters. Only values stored by Manny Wenas SEO are checked, and a field that is not set is not a length problem. Read-only, like the rest of the screen.
