@@ -15,6 +15,15 @@ wp_clear_scheduled_hook( 'mwseo_media_index_step' );
 // Keep configuration, article metadata (including scores), and extension data.
 // mwseo_rank is Pro-owned ranking history, not a disposable Free cache.
 delete_option( 'mwseo_gsc' );
+
+// Keep the configuration, but not the credential: the OAuth client secret
+// has no value once the tokens are gone and should not outlive the plugin.
+$mwseo_options = get_option( 'mwseo_options' );
+if ( is_array( $mwseo_options ) && ( ! empty( $mwseo_options['gsc_client_id'] ) || ! empty( $mwseo_options['gsc_client_secret'] ) ) ) {
+	$mwseo_options['gsc_client_id']     = '';
+	$mwseo_options['gsc_client_secret'] = '';
+	update_option( 'mwseo_options', $mwseo_options );
+}
 delete_option( 'mwseo_llms_txt' );
 delete_post_meta_by_key( '_mwseo_indexnow_pinged' );
 // Derived data, rebuilt from the content: which posts have media for the image and video sitemaps.
