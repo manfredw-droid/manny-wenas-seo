@@ -9,6 +9,9 @@ function add_action( $hook, $callback, $priority=10, $args=1 ) { global $hooks; 
 function current_user_can() { global $state; return $state['allowed']; }
 function wp_is_post_revision() { global $state; return $state['revision']; }
 function wp_is_post_autosave() { global $state; return $state['autosave']; }
+function get_post_thumbnail_id() { return 0; } // No featured image in these fixtures.
+function absint( $value ) { return abs( (int) $value ); }
+function get_post_type() { return 'post'; }
 function get_post( $id ) { return (object)array('ID'=>$id,'post_type'=>'post','post_name'=>'garden','post_content'=>'body'); }
 function apply_filters( $hook, $value ) { return $value; }
 function add_filter() { return true; }

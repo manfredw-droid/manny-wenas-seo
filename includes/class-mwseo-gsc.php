@@ -17,6 +17,13 @@ class MWSEO_Gsc {
 	const TOKENS = 'mwseo_gsc';
 
 	/**
+	 * Counter that is part of every cached query result's key. Raising it makes all cached
+	 * Search Console data unreachable at once, also with an external object cache that cannot
+	 * list transients.
+	 */
+	const CACHE_GEN = 'mwseo_gsc_gen';
+
+	/**
 	 * Hooks.
 	 */
 	public static function init() {
@@ -40,6 +47,13 @@ class MWSEO_Gsc {
 	 */
 	public static function redirect_uri() {
 		return admin_url( 'admin.php?page=mwseo' );
+	}
+
+	/**
+	 * Make every cached Search Console result unreachable (disconnect, new connection).
+	 */
+	public static function forget_cache() {
+		update_option( self::CACHE_GEN, (string) ( (int) get_option( self::CACHE_GEN, 0 ) + 1 ), false );
 	}
 
 	/**
@@ -75,7 +89,7 @@ class MWSEO_Gsc {
 					'scope'         => $scope,
 					'access_type'   => 'offline',
 					'prompt'        => 'consent',
-					'state'         => wp_create_nonce( 'mwseo_gsc_state' ),
+					'state'         => self::new_state(),
 				),
 				'https://accounts.google.com/o/oauth2/v2/auth'
 			);
@@ -85,11 +99,12 @@ class MWSEO_Gsc {
 
 		if ( isset( $_GET['mwseo_gsc_disconnect'] ) && check_admin_referer( 'mwseo_gsc_disconnect' ) ) {
 			delete_option( self::TOKENS );
+			self::forget_cache();
 			wp_safe_redirect( admin_url( 'admin.php?page=mwseo&tab=gsc&mwseo_msg=disconnected' ) );
 			exit;
 		}
 
-		if ( isset( $_GET['code'], $_GET['state'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['state'] ) ), 'mwseo_gsc_state' ) ) {
+		if ( isset( $_GET['code'], $_GET['state'] ) && self::consume_state( sanitize_text_field( wp_unslash( $_GET['state'] ) ) ) ) {
 			$result = self::token_request(
 				array(
 					'grant_type' => 'authorization_code',
@@ -107,11 +122,37 @@ class MWSEO_Gsc {
 					),
 					false
 				);
+				// A new connection may be another Google account: never show data fetched with the old one.
+				self::forget_cache();
 				$msg = 'connected';
 			}
 			wp_safe_redirect( admin_url( 'admin.php?page=mwseo&tab=gsc&mwseo_msg=' . $msg ) );
 			exit;
 		}
+	}
+
+	/**
+	 * Start an OAuth flow: a random value, remembered for ten minutes for the current user.
+	 *
+	 * @return string
+	 */
+	public static function new_state() {
+		$state = wp_generate_password( 32, false );
+		set_transient( 'mwseo_gsc_state_' . get_current_user_id(), $state, 10 * MINUTE_IN_SECONDS );
+		return $state;
+	}
+
+	/**
+	 * Check the returned OAuth state against the one issued to this user. It works once.
+	 *
+	 * @param string $state State returned by Google.
+	 * @return bool
+	 */
+	public static function consume_state( $state ) {
+		$key      = 'mwseo_gsc_state_' . get_current_user_id();
+		$expected = get_transient( $key );
+		delete_transient( $key );
+		return is_string( $expected ) && '' !== $expected && hash_equals( $expected, (string) $state );
 	}
 
 	/**
@@ -216,7 +257,13 @@ class MWSEO_Gsc {
 	 * @return array[]|WP_Error Rows with query, clicks, impressions, position.
 	 */
 	public static function page_queries( $url ) {
-		$key   = 'mwseo_gsc_' . md5( $url );
+		// Without a connection nothing is served, cached or not.
+		if ( ! self::is_connected() ) {
+			return new WP_Error( 'mwseo_gsc_off', __( 'Search Console is not connected.', 'manny-wenas-seo' ), array( 'status' => 400 ) );
+		}
+		// The key holds the property and the cache generation, so data of another property, or of a
+		// connection that has since been removed, is never found.
+		$key   = 'mwseo_gscq_' . md5( (string) get_option( self::CACHE_GEN, '0' ) . '|' . self::property() . '|' . $url );
 		$cache = get_transient( $key );
 		if ( false !== $cache ) {
 			return $cache;

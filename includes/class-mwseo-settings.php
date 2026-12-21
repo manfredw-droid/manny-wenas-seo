@@ -92,7 +92,7 @@ class MWSEO_Settings {
 				array( 'title_template', 'text', __( 'Default title template', 'manny-wenas-seo' ), __( 'Variables: %%title%%, %%sitename%%, %%tagline%%, %%sep%%.', 'manny-wenas-seo' ) ),
 				array( 'title_separator', 'text', __( 'Title separator', 'manny-wenas-seo' ), '' ),
 				array( 'post_types', 'multicheck', __( 'Post types with SEO controls', 'manny-wenas-seo' ), '', $post_types ),
-				array( 'trends_enabled', 'checkbox', __( 'Google Trends indicator', 'manny-wenas-seo' ), __( 'Off by default. When enabled, your focus keyphrase is sent to Google Trends (an external service run by Google) to show a search-interest score in the post editor.', 'manny-wenas-seo' ) ),
+				array( 'trends_enabled', 'checkbox', __( 'Google Trends indicator', 'manny-wenas-seo' ), __( 'Off by default. When enabled, your focus keyphrase is sent to Google Trends (an external service run by Google) to show a worldwide search-interest score for the last 7 days in the post editor.', 'manny-wenas-seo' ) ),
 			),
 			'social'   => array(
 				array( 'default_image', 'media', __( 'Default social image', 'manny-wenas-seo' ), __( 'Used when a post has no featured image.', 'manny-wenas-seo' ) ),
@@ -140,7 +140,7 @@ class MWSEO_Settings {
 			'robots'   => array(
 				array( 'robots_custom', 'textarea', __( 'Custom robots.txt rules', 'manny-wenas-seo' ), __( 'Appended to WordPress’s virtual robots.txt. A physical robots.txt file overrides this.', 'manny-wenas-seo' ) ),
 				array( 'robots_add_sitemap', 'checkbox', __( 'Add sitemap URL to robots.txt', 'manny-wenas-seo' ), '' ),
-				array( 'llms_enabled', 'checkbox', __( 'Serve /llms.txt', 'manny-wenas-seo' ), __( 'Built whenever /llms.txt is requested. Hive content is listed first.', 'manny-wenas-seo' ) ),
+				array( 'llms_enabled', 'checkbox', __( 'Serve /llms.txt', 'manny-wenas-seo' ), __( 'Built when /llms.txt is requested and kept for up to ten minutes. Hive content is listed first.', 'manny-wenas-seo' ) ),
 				array( 'llms_intro', 'textarea', __( 'llms.txt summary', 'manny-wenas-seo' ), __( 'Defaults to the site tagline.', 'manny-wenas-seo' ) ),
 			),
 			'gsc'      => array(

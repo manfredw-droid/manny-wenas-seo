@@ -48,15 +48,18 @@ class MWSEO_Abilities {
 			'properties' => array(
 				'post_id' => array(
 					'type'        => 'integer',
+					'minimum'     => 1,
 					'description' => __( 'Post or page ID.', 'manny-wenas-seo' ),
 				),
 			),
 			'required'   => array( 'post_id' ),
 		);
 
+		// Always about one real post: ID 0 would make get_post() fall back to the global post, so the
+		// right to edit would be checked on one post and the work done on another.
 		$can_edit = static function ( $input = array() ) {
 			$id = isset( $input['post_id'] ) ? (int) $input['post_id'] : 0;
-			return $id ? current_user_can( 'edit_post', $id ) : current_user_can( 'edit_posts' );
+			return $id > 0 && get_post( $id ) instanceof WP_Post && current_user_can( 'edit_post', $id );
 		};
 
 		wp_register_ability(
@@ -117,7 +120,10 @@ class MWSEO_Abilities {
 				'input_schema'        => array(
 					'type'       => 'object',
 					'properties' => array(
-						'post_id'  => array( 'type' => 'integer' ),
+						'post_id'  => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
 						'focus'    => array( 'type' => 'string' ),
 						'related'  => array(
 							'type'     => 'array',
@@ -140,20 +146,46 @@ class MWSEO_Abilities {
 					if ( ! $post ) {
 						return new WP_Error( 'mwseo_not_found', __( 'Post not found.', 'manny-wenas-seo' ) );
 					}
+					// What was asked for, as it must be stored. An empty value is a deliberate clear.
+					$want = array();
 					foreach ( array( 'focus', 'title' ) as $k ) {
 						if ( isset( $input[ $k ] ) ) {
-							MWSEO_Meta::set( $post->ID, $k, sanitize_text_field( $input[ $k ] ) );
+							$want[ $k ] = sanitize_text_field( $input[ $k ] );
 						}
 					}
 					if ( isset( $input['desc'] ) ) {
-						MWSEO_Meta::set( $post->ID, 'desc', sanitize_textarea_field( $input['desc'] ) );
+						$want['desc'] = sanitize_textarea_field( $input['desc'] );
 					}
 					if ( isset( $input['related'] ) ) {
-						MWSEO_Meta::set( $post->ID, 'related', array_slice( array_filter( array_map( 'sanitize_text_field', (array) $input['related'] ) ), 0, 2 ) );
+						$want['related'] = array_values( array_slice( array_filter( array_map( 'sanitize_text_field', (array) $input['related'] ) ), 0, 2 ) );
 					}
 					foreach ( array( 'noindex', 'nofollow' ) as $k ) {
 						if ( isset( $input[ $k ] ) ) {
-							MWSEO_Meta::set( $post->ID, $k, (bool) $input[ $k ] );
+							$want[ $k ] = (bool) $input[ $k ];
+						}
+					}
+					foreach ( $want as $k => $v ) {
+						MWSEO_Meta::set_explicit( $post->ID, $k, $v );
+					}
+					// update_post_meta() also returns false for "nothing changed", so success is judged by reading the row back.
+					foreach ( $want as $k => $v ) {
+						$row = get_post_meta( $post->ID, '_mwseo_' . $k, true );
+						if ( ! is_bool( $v ) && ( '' === $v || array() === $v ) ) {
+							// A missing row also reads as empty, so the empty row itself has to be there.
+							$ok = metadata_exists( 'post', $post->ID, '_mwseo_' . $k ) && ( '' === $row || array() === $row );
+						} elseif ( is_bool( $v ) ) {
+							$ok = $v === in_array( (string) $row, MWSEO_Meta::BOOLEAN_TRUE, true );
+						} elseif ( is_array( $v ) ) {
+							$ok = $v === ( is_array( $row ) ? array_values( $row ) : array() );
+						} else {
+							$ok = $v === (string) $row;
+						}
+						if ( ! $ok ) {
+							return new WP_Error(
+								'mwseo_write_failed',
+								/* translators: %s: field name. */
+								sprintf( __( 'Could not save the %s field.', 'manny-wenas-seo' ), $k )
+							);
 						}
 					}
 					$res = MWSEO_Rest::analyze_post( $post );
@@ -168,7 +200,7 @@ class MWSEO_Abilities {
 			'mwseo/list-low-scoring-posts',
 			array(
 				'label'               => __( 'List low-scoring posts', 'manny-wenas-seo' ),
-				'description'         => __( 'Lists published posts and pages whose stored SEO score is below a threshold, lowest first.', 'manny-wenas-seo' ),
+				'description'         => __( 'Lists published posts and pages whose stored SEO score is below a threshold, lowest first. Scores are stored snapshots: they can be out of date after an import or a direct change to a post\'s metadata. A post without a focus keyphrase has its keyphrase checks marked not applicable, so its score is out of fewer points and not comparable with the others: see keyphrase_active, or set keyphrase_only.', 'manny-wenas-seo' ),
 				'category'            => 'mwseo',
 				'input_schema'        => array(
 					'type'       => 'object',
@@ -181,6 +213,11 @@ class MWSEO_Abilities {
 							'type'    => 'integer',
 							'default' => 20,
 						),
+						'keyphrase_only' => array(
+							'type'        => 'boolean',
+							'default'     => false,
+							'description' => 'Only list posts that have a focus keyphrase (saved in Manny Wenas SEO, or imported from Yoast SEO or Rank Math), so every score includes the keyphrase checks.',
+						),
 					),
 				),
 				'output_schema'       => array( 'type' => 'array' ),
@@ -191,26 +228,69 @@ class MWSEO_Abilities {
 				'execute_callback'    => static function ( $input ) {
 					$threshold = isset( $input['threshold'] ) ? (int) $input['threshold'] : 60;
 					$limit     = isset( $input['limit'] ) ? min( 100, max( 1, (int) $input['limit'] ) ) : 20;
-					$q         = new WP_Query(
-						array(
-							'post_type'      => MWSEO_Options::get( 'post_types' ),
-							'post_status'    => 'publish',
-							'posts_per_page' => $limit,
-							'meta_key'       => '_mwseo_score', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-							'meta_value'     => $threshold, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-							'meta_compare'   => '<',
-							'meta_type'      => 'NUMERIC',
-							'orderby'        => 'meta_value_num',
-							'order'          => 'ASC',
-						)
+					$args      = array(
+						'post_type'      => MWSEO_Options::get( 'post_types' ),
+						'post_status'    => 'publish',
+						'posts_per_page' => $limit,
+						'meta_key'       => '_mwseo_score', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+						'meta_value'     => $threshold, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+						'meta_compare'   => '<',
+						'meta_type'      => 'NUMERIC',
+						// The ID breaks ties, so paging through equal scores never repeats or skips a post.
+						'orderby'        => array(
+							'meta_value_num' => 'ASC',
+							'ID'             => 'ASC',
+						),
+						'order'          => 'ASC',
 					);
+					// The keyphrase that counts is the one the scorer uses (our own, else Yoast SEO or Rank Math,
+					// and an explicit empty value stays empty): the same rule as the Overview, in SQL, so the
+					// filter is applied before the limit.
+					$only = ! empty( $input['keyphrase_only'] );
+					$cond = static function ( $where ) {
+						global $wpdb;
+						return $where . ' AND ' . MWSEO_Overview::set_sql( 'focus', "{$wpdb->posts}.ID" );
+					};
+					if ( $only ) {
+						add_filter( 'posts_where', $cond );
+					}
+					// The SQL is a prefilter. keyphrase_active (trimmed, as the scorer reads it) is the rule, so the
+					// result is filled from successive batches until the limit is reached; the limit never cuts
+					// off posts that qualify.
+					$posts = array();
+					try {
+						if ( $only ) {
+							$args['posts_per_page'] = 100;
+							$args['no_found_rows']  = true;
+							for ( $page = 1; count( $posts ) < $limit; $page++ ) {
+								$args['paged'] = $page;
+								$batch         = ( new WP_Query( $args ) )->posts;
+								foreach ( $batch as $p ) {
+									if ( '' !== trim( (string) MWSEO_Meta::get( $p->ID, 'focus' ) ) && count( $posts ) < $limit ) {
+										$posts[] = $p;
+									}
+								}
+								if ( count( $batch ) < 100 ) { // The last batch: every candidate has been looked at.
+									break;
+								}
+							}
+						} else {
+							$posts = ( new WP_Query( $args ) )->posts;
+						}
+					} finally {
+						if ( $only ) {
+							remove_filter( 'posts_where', $cond );
+						}
+					}
 					$out = array();
-					foreach ( $q->posts as $p ) {
+					foreach ( $posts as $p ) {
 						$out[] = array(
 							'post_id' => $p->ID,
 							'title'   => get_the_title( $p ),
 							'url'     => get_permalink( $p ),
 							'score'   => MWSEO_Meta::get( $p->ID, 'score' ),
+							// False: the keyphrase checks were not applicable, so the score is out of fewer points.
+							'keyphrase_active' => '' !== trim( (string) MWSEO_Meta::get( $p->ID, 'focus' ) ),
 						);
 					}
 					return $out;

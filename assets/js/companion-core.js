@@ -56,7 +56,7 @@
 		var meta = ed.getEditedPostAttribute( 'meta' );
 		var content = ed.getEditedPostContent();
 		if ( ! meta || typeof content !== 'string' ) { return null; }
-		var result = { post_id: cfg.postId, content: content, slug: ed.getEditedPostAttribute( 'slug' ) || '' };
+		var result = { post_id: cfg.postId, content: content, slug: ed.getEditedPostAttribute( 'slug' ) || '', featured_media: Number( ed.getEditedPostAttribute( 'featured_media' ) ) || 0 };
 		[ 'focus', 'related', 'title', 'desc' ].forEach( function ( key ) {
 			result[ key ] = cfg.ownsTitle && ( key === 'title' || key === 'desc' )
 				? ( cfg.effectiveTitle || {} )[ key ] || '' : core.value( meta, key );

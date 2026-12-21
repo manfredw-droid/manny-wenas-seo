@@ -43,7 +43,7 @@ class MWSEO_Companion {
 			'relatedOne'     => sprintf( __( 'Related keyphrase %d (optional)', 'manny-wenas-seo' ), 1 ),
 			/* translators: %d: number */
 			'relatedTwo'     => sprintf( __( 'Related keyphrase %d (optional)', 'manny-wenas-seo' ), 2 ),
-			'matching'       => __( 'Matching is semantic: word order and common variants (plurals, verb forms) count.', 'manny-wenas-seo' ),
+			'matching'       => __( 'Matching looks at which words appear, not their order. Common variants (plurals, verb forms) count.', 'manny-wenas-seo' ),
 			'noindex'        => __( 'noindex: keep this out of search results', 'manny-wenas-seo' ),
 			'nofollow'       => __( 'nofollow: do not follow links on this page', 'manny-wenas-seo' ),
 			'cornerstone'    => __( 'Hive content', 'manny-wenas-seo' ),
@@ -57,7 +57,7 @@ class MWSEO_Companion {
 			'error'          => __( 'Something went wrong.', 'manny-wenas-seo' ),
 			'suggest'        => __( 'Suggest from Search Console', 'manny-wenas-seo' ),
 			'gsc'            => __( 'Search Console queries (last 28 days)', 'manny-wenas-seo' ),
-			'trends'         => __( 'Trends (7 days)', 'manny-wenas-seo' ),
+			'trends'         => __( 'Trends (7 days, worldwide)', 'manny-wenas-seo' ),
 			'average'        => __( 'Average', 'manny-wenas-seo' ),
 			'query'          => __( 'Query', 'manny-wenas-seo' ),
 			'clicks'         => __( 'Clicks', 'manny-wenas-seo' ),
