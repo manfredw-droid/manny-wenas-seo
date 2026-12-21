@@ -29,21 +29,27 @@ class MWSEO_Overview {
 	const FIELDS = array( 'title', 'desc', 'focus' );
 
 	/**
-	 * Health checks the filters can ask about. They look at the SEO title and meta description stored by
+	 * Observations the filters can ask about. They look at the SEO title and meta description stored by
 	 * Manny Wenas SEO itself (the first row of the key, as get_post_meta() reads it), measured in characters.
 	 *
 	 * - variables:    a title or description still holding a template variable such as %sep% or %sitename%.
-	 * - title_length: a stored title shorter than TITLE_MIN or longer than TITLE_MAX.
-	 * - desc_length:  a stored description shorter than DESC_MIN or longer than DESC_MAX.
+	 * - title_length: a stored title longer than TITLE_MAX, which search results may cut off.
+	 * - desc_length:  a stored description longer than DESC_MAX, which search results may cut off.
+	 * - title_short:  a stored title shorter than TITLE_SHORT, most likely a field left half filled in.
+	 * - desc_short:   a stored description shorter than DESC_SHORT, for the same reason.
 	 *
-	 * A field that is not set is not a length problem: the "not set" filters already find those.
+	 * These are observations, not targets: there is no ideal band, and nothing between the short and the
+	 * long end is flagged. The short limits sit low on purpose, so a title that is simply brief never
+	 * falls under them. The key names title_length and desc_length stay as they were in 1.3.0 so saved
+	 * filtered URLs keep working. A field that is not set is not a length matter: the "not set" filters
+	 * already find those. Search engines cut by width, not by characters, so the numbers are a guide.
 	 */
-	const CHECKS = array( 'variables', 'title_length', 'desc_length' );
+	const CHECKS = array( 'variables', 'title_length', 'desc_length', 'title_short', 'desc_short' );
 
-	const TITLE_MIN = 50;
-	const TITLE_MAX = 60;
-	const DESC_MIN  = 120;
-	const DESC_MAX  = 155;
+	const TITLE_MAX   = 60;
+	const DESC_MAX    = 155;
+	const TITLE_SHORT = 20;
+	const DESC_SHORT  = 70;
 
 	/**
 	 * Hook suffix of the page.
@@ -348,7 +354,7 @@ class MWSEO_Overview {
 	}
 
 	/**
-	 * SQL condition for one health check (see CHECKS). Looks at our own stored values only.
+	 * SQL condition for one observation (see CHECKS). Looks at our own stored values only.
 	 *
 	 * Lengths are counted in characters (CHAR_LENGTH), the way mb_strlen() counts a UTF-8 string. The % signs
 	 * are doubled because the pieces go through $wpdb->prepare() as a format string.
@@ -358,22 +364,38 @@ class MWSEO_Overview {
 	 * @return string
 	 */
 	public static function check_sql( $check, $id_sql ) {
-		$length = static function ( $field, $min, $max ) use ( $id_sql ) {
-			$a     = 'mwo_chk_' . $field;
-			$extra = " AND BINARY {$a}.meta_value <> '' AND ( CHAR_LENGTH( {$a}.meta_value ) < " . (int) $min . " OR CHAR_LENGTH( {$a}.meta_value ) > " . (int) $max . ' )';
+		$length = static function ( $field, $limit, $operator ) use ( $id_sql ) {
+			$a     = 'mwo_chk_' . $field . ( '<' === $operator ? '_short' : '' );
+			$extra = " AND BINARY {$a}.meta_value <> '' AND CHAR_LENGTH( {$a}.meta_value ) {$operator} " . (int) $limit;
 			return self::row_sql( $a, '_mwseo_' . $field, $extra, $id_sql );
 		};
+		if ( 'title_short' === $check ) {
+			return $length( 'title', self::TITLE_SHORT, '<' );
+		}
+		if ( 'desc_short' === $check ) {
+			return $length( 'desc', self::DESC_SHORT, '<' );
+		}
 		if ( 'title_length' === $check ) {
-			return $length( 'title', self::TITLE_MIN, self::TITLE_MAX );
+			return $length( 'title', self::TITLE_MAX, '>' );
 		}
 		if ( 'desc_length' === $check ) {
-			return $length( 'desc', self::DESC_MIN, self::DESC_MAX );
+			return $length( 'desc', self::DESC_MAX, '>' );
 		}
 		// A variable is %name% with letters, digits or underscores only, so "50% off, 100% sure" is not one.
+		// The SEO title is a template: %%title%%, %%sitename%%, %%tagline%% and %%sep%% are its own variables and
+		// are filled in when the page is output, so they are not leftovers. The description is used as written,
+		// so any variable in it is one.
 		$parts = array();
 		foreach ( array( 'title', 'desc' ) as $field ) {
-			$a       = 'mwo_var_' . $field;
-			$parts[] = self::row_sql( $a, '_mwseo_' . $field, " AND {$a}.meta_value REGEXP '%%[A-Za-z0-9_]+%%'", $id_sql );
+			$a     = 'mwo_var_' . $field;
+			$value = "{$a}.meta_value";
+			if ( 'title' === $field ) {
+				foreach ( array( 'title', 'sitename', 'tagline', 'sep' ) as $known ) {
+					// Built from CHAR(37), so no percent sign has to survive prepare() (it reads %%s as a placeholder).
+					$value = "REPLACE( {$value}, CONCAT( CHAR(37), CHAR(37), '{$known}', CHAR(37), CHAR(37) ), '' )";
+				}
+			}
+			$parts[] = self::row_sql( $a, '_mwseo_' . $field, " AND {$value} REGEXP '%%[A-Za-z0-9_]+%%'", $id_sql );
 		}
 		return '( ' . implode( ' OR ', $parts ) . ' )';
 	}
@@ -625,10 +647,14 @@ class MWSEO_Overview {
 		);
 		$check_labels = array(
 			'variables'    => __( 'A template variable is left in the text', 'manny-wenas-seo' ),
-			/* translators: 1: minimum, 2: maximum number of characters. */
-			'title_length' => sprintf( __( 'SEO title is not %1$d–%2$d characters', 'manny-wenas-seo' ), self::TITLE_MIN, self::TITLE_MAX ),
-			/* translators: 1: minimum, 2: maximum number of characters. */
-			'desc_length'  => sprintf( __( 'Description is not %1$d–%2$d characters', 'manny-wenas-seo' ), self::DESC_MIN, self::DESC_MAX ),
+			/* translators: %d: number of characters. */
+			'title_length' => sprintf( __( 'SEO title may be cut off in search results (over %d characters)', 'manny-wenas-seo' ), self::TITLE_MAX ),
+			/* translators: %d: number of characters. */
+			'desc_length'  => sprintf( __( 'Description may be cut off in search results (over %d characters)', 'manny-wenas-seo' ), self::DESC_MAX ),
+			/* translators: %d: number of characters. */
+			'title_short'  => sprintf( __( 'SEO title is very short (under %d characters)', 'manny-wenas-seo' ), self::TITLE_SHORT ),
+			/* translators: %d: number of characters. */
+			'desc_short'   => sprintf( __( 'Description is very short (under %d characters)', 'manny-wenas-seo' ), self::DESC_SHORT ),
 		);
 		?>
 		<form method="get" class="mwseo-card mwseo-overview__filters">
@@ -667,14 +693,14 @@ class MWSEO_Overview {
 				<span class="description"><?php esc_html_e( 'Several choices must all apply.', 'manny-wenas-seo' ); ?></span>
 			</fieldset>
 			<fieldset>
-				<legend><?php esc_html_e( 'Check stored SEO titles and descriptions', 'manny-wenas-seo' ); ?></legend>
+				<legend><?php esc_html_e( 'Look at stored SEO titles and descriptions', 'manny-wenas-seo' ); ?></legend>
 				<?php foreach ( $check_labels as $check => $label ) : ?>
 					<label class="mwseo-overview__check">
 						<input type="checkbox" name="check[]" value="<?php echo esc_attr( $check ); ?>" <?php checked( in_array( $check, $args['checks'], true ) ); ?>>
 						<?php echo esc_html( $label ); ?>
 					</label>
 				<?php endforeach; ?>
-				<span class="description"><?php esc_html_e( 'Only values stored by Manny Wenas SEO are checked. A field that is not set is found with the filters above.', 'manny-wenas-seo' ); ?></span>
+				<span class="description"><?php esc_html_e( 'Only values stored by Manny Wenas SEO are looked at. Search results are cut by width, not by characters, so the lengths are a guide. A field that is not set is found with the filters above.', 'manny-wenas-seo' ); ?></span>
 			</fieldset>
 			<fieldset class="mwseo-overview__dates">
 				<legend><?php esc_html_e( 'Publication date', 'manny-wenas-seo' ); ?></legend>

@@ -45,7 +45,7 @@ jobs:
           find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: PHP tests without WordPress
         run: |
-          for f in uninstall-preservation rest-score-snapshot schema-word-count related-without-focus slug-unavailable hive-labels link-image-notices; do
+          for f in uninstall-preservation rest-score-snapshot schema-word-count related-without-focus slug-unavailable hive-labels link-image-notices defaults-migration hardening-141 overview-lengths review-141 llms-cache-generation; do
             echo "::group::$f"; php "tests/$f.php"; echo "::endgroup::"
           done
       - name: JavaScript tests without WordPress
@@ -100,6 +100,12 @@ jobs:
       - name: Integration tests
         working-directory: manny-wenas-seo
         run: tests/ci/run-wordpress.sh "$RUNNER_TEMP/wordpress"
+      - name: SQL rules on the real database
+        working-directory: manny-wenas-seo
+        env:
+          MWSEO_REQUIRE_DB: '1'
+          MWSEO_TEST_MYSQL_HOST: 127.0.0.1
+        run: php tests/real-mysql-sql.php
       - name: Debug log
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/wordpress/debug-ci.log" || true

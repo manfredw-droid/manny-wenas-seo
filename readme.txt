@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -109,6 +109,30 @@ Privacy policy: https://policies.google.com/privacy
 = 1.4.0 =
 * New: the Checks tab notes what it finds in the links and images of the text: links without anchor text, generic anchors such as "click here" or "lees meer", a web address used as the anchor, the same anchor text pointing to different pages, and image alt text that looks like a file name or placeholder ("IMG_1234", "photo.jpg") or is the same on every image. The featured image's alt text is checked too. These are plain observations: they suggest no wording and never change the score. A post without any of them shows nothing.
 * New: the filters `mwseo_notices` (the notices in the Checks tab) and `mwseo_generic_anchors` (the anchor texts reported as generic, for other languages).
+
+= 1.4.1 =
+* Changed: a new installation now starts with the optional output off: the News, image, video, category, tag and author sitemaps, the HTML sitemap and /llms.txt. You switch on what you want in the settings. The sitemap of posts and pages is always there, and robots.txt still points to it. A site that is already set up keeps what it was running; nothing changes for it.
+* Changed: the keyphrase field says what the matching does: it looks at which words appear, not their order, and common variants count. It no longer calls this "semantic". The plugin description says the same.
+* Changed: the Trends line in the editor is labelled "worldwide", because that is what Google Trends is asked for.
+* Fixed: IndexNow now pings every post type you enabled SEO for, not only posts and pages.
+* Fixed: on a site with plain permalinks the sitemap index now links to child sitemaps that work.
+* Fixed: the Search Console connection uses a random one-time value for the sign-in step instead of a WordPress nonce.
+* Changed: the SEO abilities list for low-scoring posts says whether a post has a focus keyphrase (`keyphrase_active`) and can list only such posts (`keyphrase_only`), because a post without one is scored out of fewer points.
+* Changed: comments about the Person ids in the structured data no longer suggest privacy; the ids hide the user ID, nothing more.
+* Changed: the SEO Overview no longer treats a title outside 50-60 characters or a description outside 120-155 as something to find. It now says what it sees: a title over 60 characters or a description over 155 may be cut off in search results, and a title under 20 or a description under 70 is very short, most likely a field left half filled in. Nothing in between is flagged. A template variable left in the text is still found. Saved filter links keep working.
+* Changed: /llms.txt is kept for up to ten minutes, so a crawler asking for it repeatedly does not make the site rebuild it each time. Saving or deleting a post, a change to its robots, title, description or Hive content setting, and saving the settings clear it at once.
+* Fixed: the HTML sitemap now leaves out pages marked noindex, like the XML sitemaps.
+* Fixed: a post whose robots value is stored as an empty database value (NULL) is no longer dropped from the sitemaps and /llms.txt.
+* Fixed: backslashes in a title, description or keyphrase saved through the SEO abilities are kept.
+* Fixed: the list of low-scoring posts is ordered by ID within equal scores, and with keyphrase_only it looks at every candidate instead of the first 5,000.
+* Fixed: an /llms.txt that was being built while a post changed can no longer be cached after that change.
+* Fixed: the XML sitemaps and /llms.txt now leave out a post marked noindex however the flag was stored ("1", "true" or "on"), the same way the page itself decides, and judge a key with duplicate rows by its first row, as the page does.
+* Fixed: clearing a keyphrase, title or description through the SEO abilities now stays cleared; before, a value left behind by Yoast SEO or Rank Math could show up again. A save that did not stick is reported as an error. The abilities now refuse post ID 0 and IDs that do not exist.
+* Fixed: after you disconnect Search Console, its cached data is no longer served, and data cached for one property is never shown for another.
+* Fixed: without an image or a video sitemap the plugin no longer reads your content to prepare them. Switching one on starts a fresh read. A database error during that read is no longer taken for "finished".
+* Fixed: the SEO Overview no longer reports the plugin's own title variables (%%title%%, %%sitename%%, %%tagline%%, %%sep%%) as left-over template variables in an SEO title.
+* Fixed: with keyphrase_only the list of low-scoring posts uses the keyphrase the score uses (also one imported from Yoast SEO or Rank Math), and the scores are described as stored snapshots.
+* Fixed: a site added to a network where the plugin is network-activated starts with the new defaults.
 
 = 1.3.1 =
 * Changed: uninstall now also clears the Google OAuth client ID and client secret from the plugin settings. The rest of your settings is still kept. The client secret has no use once the Search Console connection is removed, so it should not stay in the database after the plugin is gone.

@@ -108,7 +108,17 @@ class MWSEO_Indexnow {
 	}
 
 	/**
-	 * Fire-and-forget ping for a post or page.
+	 * Whether a post type is one the site owner enabled SEO for, which are the types in the sitemap.
+	 *
+	 * @param string $post_type Post type.
+	 * @return bool
+	 */
+	public static function is_ping_type( $post_type ) {
+		return in_array( $post_type, (array) MWSEO_Options::get( 'post_types' ), true );
+	}
+
+	/**
+	 * Fire-and-forget ping for a published post, page or other enabled post type.
 	 *
 	 * @param WP_Post $post Post.
 	 */
@@ -117,7 +127,7 @@ class MWSEO_Indexnow {
 		if ( ! MWSEO_Options::get( 'indexnow_enabled' ) ) {
 			return;
 		}
-		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) || in_array( (int) $post->ID, self::$pinged, true ) ) {
+		if ( ! self::is_ping_type( $post->post_type ) || in_array( (int) $post->ID, self::$pinged, true ) ) {
 			return;
 		}
 		if ( 'publish' !== get_post_status( $post ) || '' !== (string) $post->post_password ) {

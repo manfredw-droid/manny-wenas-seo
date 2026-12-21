@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
  */
 
 /**
- * Text analysis helpers (parsing, semantic keyphrase matching, language data).
+ * Text analysis helpers (parsing, keyphrase word-coverage matching, language data).
  *
  * The scoring itself lives in MWSEO_Scorer; analyze() is kept as the entry point
  * used by the REST API and the Abilities API.
@@ -34,7 +34,7 @@ class MWSEO_Analyzer {
 	}
 
 	/**
-	 * Semantic keyphrase match: the share of the phrase's content words (stemmed,
+	 * Keyphrase word-coverage match: the share of the phrase's content words (stemmed,
 	 * order-independent, synonym-aware) that occur in the text. 1 means all.
 	 *
 	 * @param string $phrase Keyphrase.

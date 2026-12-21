@@ -54,6 +54,33 @@ class MWSEO_Media_Index {
 		add_action( 'deleted_post_meta', array( __CLASS__, 'on_meta' ), 10, 3 );
 		add_action( 'delete_attachment', array( __CLASS__, 'before_attachment_delete' ) );
 		add_action( self::CRON, array( __CLASS__, 'cron' ) );
+		add_action( 'update_option_' . MWSEO_Options::KEY, array( __CLASS__, 'options_updated' ), 10, 2 );
+	}
+
+	/**
+	 * Is any sitemap using the flags? Without an image or a video sitemap nothing reads
+	 * them, so nothing keeps them current and no content is read for them.
+	 *
+	 * @param array|null $options Options to look at (default: the current ones).
+	 * @return bool
+	 */
+	public static function enabled( $options = null ) {
+		$options = is_array( $options ) ? wp_parse_args( $options, MWSEO_Options::defaults() ) : MWSEO_Options::all();
+		return ! empty( $options['sitemap_images'] ) || ! empty( $options['sitemap_videos'] );
+	}
+
+	/**
+	 * Options were saved: when the image or video sitemap goes from off to on, the flags were not
+	 * kept current in the meantime, so the content is read again (the sitemaps list every eligible
+	 * post the former way until that is done).
+	 *
+	 * @param mixed $old Old value.
+	 * @param mixed $new New value.
+	 */
+	public static function options_updated( $old, $new ) {
+		if ( ! self::enabled( is_array( $old ) ? $old : array() ) && self::enabled( is_array( $new ) ? $new : array() ) ) {
+			self::reset();
+		}
 	}
 
 	/**
@@ -184,6 +211,9 @@ class MWSEO_Media_Index {
 	 * @param WP_Post $post    Post.
 	 */
 	public static function on_save( $post_id, $post ) {
+		if ( ! self::enabled() ) {
+			return;
+		}
 		if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! $post instanceof WP_Post ) {
 			return;
 		}
@@ -199,7 +229,7 @@ class MWSEO_Media_Index {
 	 * @param string $key     Meta key.
 	 */
 	public static function on_meta( $meta_id, $post_id, $key ) {
-		if ( '_thumbnail_id' !== $key ) {
+		if ( '_thumbnail_id' !== $key || ! self::enabled() ) {
 			return;
 		}
 		if ( $post_id ) {
@@ -331,6 +361,9 @@ class MWSEO_Media_Index {
 	 */
 	public static function step( $seconds = 1.5 ) {
 		global $wpdb;
+		if ( ! self::enabled() ) {
+			return;
+		}
 		$state = self::state();
 		if ( ! empty( $state['done'] ) ) {
 			return;
@@ -353,7 +386,10 @@ class MWSEO_Media_Index {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- primary-key range read; $in holds only placeholders.
 			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE ID > %d AND post_type IN ( {$in} ) AND post_status <> 'auto-draft' ORDER BY ID ASC LIMIT 200", array_merge( array( (int) $state['cursor'] ), $types ) ) );
 			if ( ! $ids ) {
-				$state['done'] = true;
+				// An empty answer is the end of the content only when the query did not fail.
+				if ( '' === (string) $wpdb->last_error ) {
+					$state['done'] = true;
+				}
 				break;
 			}
 			$ids = array_map( 'intval', $ids );

@@ -70,8 +70,9 @@ $seed = array(
 foreach ( array( 42, 43 ) as $id ) { $state['meta'][ $id ] = $seed + array( '_mwseo_indexnow_pinged' => '1700000000' ); }
 $configuration = array( 'org_name' => 'Author organization', 'title_template' => 'Custom template', 'post_types' => array( 'post' ), 'pro_legacy_setting' => 'preserve', 'gsc_client_id' => 'client-id-test', 'gsc_client_secret' => 'client-secret-test' );
 $configuration_after = array_merge( $configuration, array( 'gsc_client_id' => '', 'gsc_client_secret' => '' ) );
-$state['options'] = array( 'mwseo_options' => $configuration, 'mwseo_pro_options' => array( 'report_email' => 'owner@example.test' ), 'mwseo_gsc' => array( 'access_token' => 'test-only' ), 'mwseo_llms_txt' => 'cached body' );
-$caches = array( 'mwseo_sitemap_cache', 'mwseo_rewrite_missing', 'mwseo_gsc_' . md5( 'url' ), 'mwseo_trends_' . md5( 'phrase' ) );
+// A site that already runs the current defaults revision: activation must leave its stored configuration exactly as it is.
+$state['options'] = array( 'mwseo_defaults_rev' => 2, 'mwseo_options' => $configuration, 'mwseo_pro_options' => array( 'report_email' => 'owner@example.test' ), 'mwseo_gsc' => array( 'access_token' => 'test-only' ), 'mwseo_gsc_gen' => '3', 'mwseo_llms_txt' => 'cached body' );
+$caches = array( 'mwseo_sitemap_cache', 'mwseo_rewrite_missing', 'mwseo_gsc_' . md5( 'url' ), 'mwseo_gscq_' . md5( 'url' ), 'mwseo_trends_' . md5( 'phrase' ) );
 $retained = array( 'mwseo_gsc_extension', 'mwseo_trends_' . str_repeat( 'a', 31 ), 'mwseo_gsc_sitemap_sent', 'mwseo_pro_cache', 'other_cache' );
 foreach ( array_merge( $caches, $retained ) as $key ) { $state['options'][ '_transient_' . $key ] = 'cache'; $state['options'][ '_transient_timeout_' . $key ] = 2000000000; }
 $orphan = '_transient_timeout_mwseo_trends_' . md5( 'orphan' );
@@ -95,6 +96,7 @@ check( 'second uninstall leaves the already-cleared configuration untouched', ge
 check( 'extension option preserved', get_option( 'mwseo_pro_options' ) === array( 'report_email' => 'owner@example.test' ) );
 check( 'weekly runtime job removed', ! $state['cron'] );
 check( 'OAuth runtime tokens removed', false === get_option( 'mwseo_gsc' ) );
+check( 'Search Console cache generation removed', false === get_option( 'mwseo_gsc_gen' ) );
 check( 'llms snapshot removed', false === get_option( 'mwseo_llms_txt' ) );
 check( 'IndexNow timestamp removed from first article', ! array_key_exists( '_mwseo_indexnow_pinged', $state['meta'][42] ) );
 check( 'IndexNow timestamp removed from second article', ! array_key_exists( '_mwseo_indexnow_pinged', $state['meta'][43] ) );

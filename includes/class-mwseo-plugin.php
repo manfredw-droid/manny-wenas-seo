@@ -34,6 +34,8 @@ final class MWSEO_Plugin {
 	 * Boot modules.
 	 */
 	private function __construct() {
+		MWSEO_Options::migrate_defaults();
+		add_action( 'wp_initialize_site', array( 'MWSEO_Options', 'new_site' ), 900 );
 		MWSEO_Meta::init();
 		MWSEO_Metabox::init();
 		MWSEO_Companion::init();
@@ -70,6 +72,9 @@ final class MWSEO_Plugin {
 		if ( $is_new_install ) {
 			add_option( MWSEO_Options::KEY, MWSEO_Options::defaults(), '', false );
 		}
+		// A new install keeps the defaults it was just given; a site that was already set up
+		// before the optional output went off by default keeps what it was running.
+		MWSEO_Options::migrate_defaults();
 		// Only a first-time installation lands on the setup screen; existing sites are never redirected.
 		MWSEO_Setup::flag_new_install( $is_new_install );
 		MWSEO_Options::flush();

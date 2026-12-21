@@ -75,7 +75,7 @@ try {
 	update_option( 'mwseo_gsc', array( 'access_token' => 'fixture-token', 'refresh_token' => 'fixture-refresh' ) );
 	update_option( 'mwseo_llms_txt', 'old compatibility snapshot' );
 	wp_schedule_event( time() + 3600, 'weekly', 'mwseo_weekly' );
-	$caches = array( 'mwseo_sitemap_cache', 'mwseo_rewrite_missing', 'mwseo_gsc_' . md5( 'url' ), 'mwseo_trends_' . md5( 'phrase' ) );
+	$caches = array( 'mwseo_sitemap_cache', 'mwseo_rewrite_missing', 'mwseo_gsc_' . md5( 'url' ), 'mwseo_gscq_' . md5( 'url' ), 'mwseo_trends_' . md5( 'phrase' ) );
 	$retained = array( 'mwseo_gsc_extension', 'mwseo_trends_' . str_repeat( 'a', 31 ), 'mwseo_gsc_sitemap_sent', 'mwseo_pro_cache', 'other_cache' );
 	foreach ( array_merge( $caches, $retained ) as $key ) { set_transient( $key, 'fixture cache', 3600 ); }
 	$orphan = '_transient_timeout_mwseo_trends_' . md5( 'orphan' );

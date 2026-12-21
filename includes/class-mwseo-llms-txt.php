@@ -7,11 +7,28 @@ defined( 'ABSPATH' ) || exit;
  */
 
 /**
- * Serves fresh /llms.txt output and maintains weekly snapshots. Cornerstone content is listed first.
+ * Serves /llms.txt (cached for ten minutes at most, cleared on save) and maintains weekly snapshots. Cornerstone content is listed first.
  */
 class MWSEO_Llms_Txt {
 
 	const OPTION = 'mwseo_llms_txt';
+
+	/**
+	 * Transient holding the last successfully built body, so a crawler hitting
+	 * /llms.txt repeatedly does not trigger a full rebuild every time.
+	 */
+	const CACHE = 'mwseo_llms_cache';
+
+	/**
+	 * Generation of the cache; changed by every flush().
+	 */
+	const GEN = 'mwseo_llms_gen';
+
+	/**
+	 * Longest a served body can lag behind the site. Saving a post or the
+	 * settings clears it sooner.
+	 */
+	const CACHE_TTL = 600;
 
 	/**
 	 * Hooks.
@@ -21,6 +38,8 @@ class MWSEO_Llms_Txt {
 		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'serve' ), 0 );
 		add_action( 'mwseo_weekly', array( __CLASS__, 'regenerate' ) );
+		// Any saved setting can change what is listed (post types, intro, site name use): rebuild on the next request.
+		add_action( 'update_option_' . MWSEO_Options::KEY, array( __CLASS__, 'flush' ) );
 	}
 
 	/**
@@ -59,7 +78,17 @@ class MWSEO_Llms_Txt {
 		}
 		header( 'Content-Type: text/plain; charset=UTF-8' );
 		header( 'X-Robots-Tag: noindex' );
-		// Build completely before emitting anything; never fall back to a stored snapshot.
+		// A body is served from the short cache or built completely before emitting anything.
+		// A failed build is never stored and never replaced by the weekly snapshot.
+		// The cache holds the generation it was built in. flush() starts a new generation, so a build that
+		// was already running when something changed (a post made private, say) can still write its result
+		// afterwards, but it is never served: its generation is no longer the current one.
+		$gen   = (string) get_option( self::GEN, '0' );
+		$cache = get_transient( self::CACHE );
+		if ( is_array( $cache ) && isset( $cache['gen'], $cache['body'] ) && $gen === $cache['gen'] && is_string( $cache['body'] ) && '' !== $cache['body'] ) {
+			echo $cache['body']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text.
+			exit;
+		}
 		$level = ob_get_level();
 		ob_start();
 		try {
@@ -80,8 +109,24 @@ class MWSEO_Llms_Txt {
 			echo 'llms.txt is temporarily unavailable.';
 			exit;
 		}
+		set_transient(
+			self::CACHE,
+			array(
+				'gen'  => $gen,
+				'body' => $body,
+			),
+			self::CACHE_TTL
+		);
 		echo $body; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text.
 		exit;
+	}
+
+	/**
+	 * Drop the short cache so the next request builds a fresh body.
+	 */
+	public static function flush() {
+		update_option( self::GEN, uniqid( '', true ), true );
+		delete_transient( self::CACHE );
 	}
 
 	/**
@@ -89,6 +134,7 @@ class MWSEO_Llms_Txt {
 	 * Public serving never uses this snapshot as its authority or fallback.
 	 */
 	public static function regenerate() {
+		self::flush();
 		update_option( self::OPTION, self::build(), false );
 	}
 
@@ -161,16 +207,17 @@ class MWSEO_Llms_Txt {
 					'posts_per_page' => 100,
 					'has_password'   => false,
 					'post__not_in'   => $seen ? $seen : array( 0 ),
+					'mwseo_indexable_only' => 1,
 					'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 						'relation' => 'OR',
 						array(
 							'key'     => '_mwseo_noindex',
 							'compare' => 'NOT EXISTS',
 						),
+						// Any row at all (a value test would drop rows whose value is NULL): the exact rule decides.
 						array(
 							'key'     => '_mwseo_noindex',
-							'value'   => '1',
-							'compare' => '!=',
+							'compare' => 'EXISTS',
 						),
 					),
 				)
@@ -199,10 +246,10 @@ class MWSEO_Llms_Txt {
 	/**
 	 * Add the noindex exclusion to the cornerstone query only.
 	 *
-	 * Same rule as the ordinary selection: a post stays eligible when it has no
-	 * _mwseo_noindex row, or a row whose value is not '1'. It is two correlated
-	 * subqueries limited to this key, so no second postmeta join multiplies the
-	 * rows (a meta_query clause would add an unrestricted join).
+	 * Same rule as the ordinary selection and as the page itself: the exact noindex test
+	 * of MWSEO_Meta::get() (first row of the key; '1', 'true' and 'on' count), as
+	 * correlated subqueries limited to this key, so no second postmeta join multiplies
+	 * the rows (a meta_query clause would add an unrestricted join).
 	 *
 	 * @param array  $sql                Meta SQL parts (join, where).
 	 * @param array  $queries            Meta queries.
@@ -216,17 +263,8 @@ class MWSEO_Llms_Txt {
 		if ( 'post' !== $type || ! $context instanceof WP_Query || ! $context->get( 'mwseo_llms_cornerstone' ) || ! is_array( $sql ) ) {
 			return $sql;
 		}
-		global $wpdb;
 		$id           = esc_sql( $primary_table ) . '.' . esc_sql( $primary_id_column );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table and column names come from WP_Query, values are placeholders.
-		$sql['where'] = ( isset( $sql['where'] ) ? $sql['where'] : '' ) . $wpdb->prepare(
-			" AND ( NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_ni WHERE mwseo_ni.post_id = {$id} AND mwseo_ni.meta_key = %s )" .
-			" OR EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_nv WHERE mwseo_nv.post_id = {$id} AND mwseo_nv.meta_key = %s AND mwseo_nv.meta_value != %s ) )",
-			'_mwseo_noindex',
-			'_mwseo_noindex',
-			'1'
-		);
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$sql['where'] = ( isset( $sql['where'] ) ? $sql['where'] : '' ) . ' AND ' . MWSEO_Meta::indexable_where_sql( $id );
 		return $sql;
 	}
 

@@ -121,6 +121,49 @@ class MWSEO_Meta {
 	}
 
 	/**
+	 * SQL condition that is true exactly when get( $id, 'noindex' ) is false.
+	 *
+	 * get() reads the first row (lowest meta_id) of _mwseo_noindex and counts '1', 'true' and
+	 * 'on' as noindex. Sitemaps and llms.txt used to test for '1' only, so a post stored as
+	 * 'true' or 'on' stayed listed although its page says noindex, and a key with duplicate
+	 * rows was judged by any row instead of the first. Same shape as cornerstone_where_sql().
+	 *
+	 * @param string $id_sql Post ID column, for example "wp_posts.ID".
+	 * @return string
+	 */
+	public static function indexable_where_sql( $id_sql ) {
+		global $wpdb;
+		$yes    = self::BOOLEAN_TRUE;
+		$in     = implode( ', ', array_fill( 0, count( $yes ), '%s' ) );
+		$key    = '_mwseo_noindex';
+		$params = array_merge( array( $key, $key ), $yes, array( $key, $key ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- table, alias and column names are fixed or come from WP_Query; values are placeholders, one per entry of $params.
+		return $wpdb->prepare( "NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_nx WHERE mwseo_nx.post_id = {$id_sql} AND mwseo_nx.meta_key = %s AND BINARY mwseo_nx.meta_key = %s AND BINARY mwseo_nx.meta_value IN ( {$in} ) AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS mwseo_nxe WHERE mwseo_nxe.post_id = mwseo_nx.post_id AND mwseo_nxe.meta_key = %s AND BINARY mwseo_nxe.meta_key = %s AND mwseo_nxe.meta_id < mwseo_nx.meta_id ) )", $params );
+	}
+
+	/**
+	 * Apply the exact noindex rule to queries that ask for it (query variable
+	 * mwseo_indexable_only). Hooked on get_meta_sql like the cornerstone rule, so it also
+	 * runs for get_posts(); the query keeps a meta query as cheap prefilter, which is what
+	 * makes WordPress build meta SQL.
+	 *
+	 * @param array  $sql               Meta SQL parts (join, where).
+	 * @param array  $queries           Meta queries.
+	 * @param string $type              Meta type.
+	 * @param string $primary_table     Primary table.
+	 * @param string $primary_id_column Primary ID column.
+	 * @param mixed  $context           The WP_Query being built.
+	 * @return array
+	 */
+	public static function limit_to_indexable_sql( $sql, $queries, $type, $primary_table, $primary_id_column, $context = null ) {
+		if ( 'post' !== $type || ! $context instanceof WP_Query || ! $context->get( 'mwseo_indexable_only' ) || ! is_array( $sql ) ) {
+			return $sql;
+		}
+		$sql['where'] = ( isset( $sql['where'] ) ? $sql['where'] : '' ) . ' AND ' . self::indexable_where_sql( esc_sql( $primary_table ) . '.' . esc_sql( $primary_id_column ) );
+		return $sql;
+	}
+
+	/**
 	 * Apply the exact cornerstone rule to queries that ask for it.
 	 *
 	 * Hooked on get_meta_sql, like the noindex exclusion of llms.txt, because that
@@ -150,7 +193,15 @@ class MWSEO_Meta {
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'register' ) );
 		add_action( 'save_post', array( __CLASS__, 'flush_caches' ) );
+		// Not every change goes through save_post: a post deleted for good, and metadata written
+		// directly (Abilities API, importer) that decides whether and how a post is listed.
+		// After the deletion: a build that starts between a flush and the removal would list the post again.
+		add_action( 'deleted_post', array( __CLASS__, 'flush_caches' ) );
+		add_action( 'added_post_meta', array( __CLASS__, 'on_listing_meta' ), 10, 3 );
+		add_action( 'updated_post_meta', array( __CLASS__, 'on_listing_meta' ), 10, 3 );
+		add_action( 'deleted_post_meta', array( __CLASS__, 'on_listing_meta' ), 10, 3 );
 		add_filter( 'get_meta_sql', array( __CLASS__, 'limit_to_cornerstone_sql' ), 10, 6 );
+		add_filter( 'get_meta_sql', array( __CLASS__, 'limit_to_indexable_sql' ), 10, 6 );
 	}
 
 	/**
@@ -438,7 +489,41 @@ class MWSEO_Meta {
 			delete_post_meta( $post_id, '_mwseo_' . $key );
 			return;
 		}
-		update_post_meta( $post_id, '_mwseo_' . $key, true === $value ? '1' : $value );
+		// update_post_meta() expects slashed data and removes one level of backslashes itself.
+		update_post_meta( $post_id, '_mwseo_' . $key, wp_slash( true === $value ? '1' : $value ) );
+	}
+
+	/**
+	 * A stored field that decides whether or how a post is listed in the sitemaps and llms.txt changed.
+	 *
+	 * @param mixed  $meta_id Meta ID(s).
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Meta key.
+	 */
+	public static function on_listing_meta( $meta_id, $post_id, $key ) {
+		if ( in_array( $key, array( '_mwseo_noindex', '_mwseo_cornerstone', '_mwseo_title', '_mwseo_desc' ), true ) ) {
+			self::flush_caches();
+		}
+	}
+
+	/**
+	 * Write a field on behalf of a caller that supplied the value on purpose (Abilities API).
+	 *
+	 * An empty text or list value is stored as an empty row, the way the editor stores a
+	 * deliberate clear, so the field does not fall back to a value an SEO plugin we imported
+	 * from left behind. Booleans and everything else go through set().
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $key     Field key (without prefix).
+	 * @param mixed  $value   Sanitized value.
+	 */
+	public static function set_explicit( $post_id, $key, $value ) {
+		$fields = self::fields();
+		if ( isset( $fields[ $key ] ) && in_array( $fields[ $key ][0], array( 'string', 'array' ), true ) && ( '' === $value || array() === $value ) ) {
+			update_post_meta( $post_id, '_mwseo_' . $key, '' );
+			return;
+		}
+		self::set( $post_id, $key, $value );
 	}
 
 	/**
@@ -446,5 +531,6 @@ class MWSEO_Meta {
 	 */
 	public static function flush_caches() {
 		delete_transient( 'mwseo_sitemap_cache' );
+		MWSEO_Llms_Txt::flush();
 	}
 }

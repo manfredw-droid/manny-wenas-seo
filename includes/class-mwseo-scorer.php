@@ -437,7 +437,7 @@ final class MWSEO_Scorer {
 	 * Keyphrase appears in at least one subheading (H2–H6) (4).
 	 * N/A when the content contains no subheadings.
 	 *
-	 * The check uses the same semantic match as every other placement check, so
+	 * The check uses the same word-coverage match as every other placement check, so
 	 * stemmed variants and synonyms qualify. The writer is never expected to force
 	 * the keyphrase into a heading; this location is worth fewer points than the
 	 * title or opening section precisely because the editorial decision belongs
@@ -859,7 +859,7 @@ final class MWSEO_Scorer {
 	}
 
 	/**
-	 * Keyphrase check: a full semantic match (stems, synonyms, any order) earns
+	 * Keyphrase check: a full word-coverage match (stems, synonyms, any order) earns
 	 * everything, a partial match half.
 	 *
 	 * @param string $id       Check ID.

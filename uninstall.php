@@ -15,6 +15,7 @@ wp_clear_scheduled_hook( 'mwseo_media_index_step' );
 // Keep configuration, article metadata (including scores), and extension data.
 // mwseo_rank is Pro-owned ranking history, not a disposable Free cache.
 delete_option( 'mwseo_gsc' );
+delete_option( 'mwseo_gsc_gen' );
 
 // Keep the configuration, but not the credential: the OAuth client secret
 // has no value once the tokens are gone and should not outlive the plugin.
@@ -33,6 +34,8 @@ delete_option( 'mwseo_media_index' );
 delete_site_option( 'mwseo_media_index_epoch' );
 delete_transient( 'mwseo_media_index_lock' );
 delete_transient( 'mwseo_sitemap_cache' );
+delete_transient( 'mwseo_llms_cache' );
+delete_option( 'mwseo_llms_gen' );
 delete_transient( 'mwseo_rewrite_missing' );
 
 // Only these MD5-suffixed cache names are written by Free's GSC/Trends code.
@@ -42,7 +45,7 @@ delete_transient( 'mwseo_rewrite_missing' );
 $mwseo_cache_options = $wpdb->get_col(
 	$wpdb->prepare(
 		"SELECT option_name FROM {$wpdb->options} WHERE option_name REGEXP %s",
-		'^_transient_(timeout_)?mwseo_(gsc|trends)_[a-f0-9]{32}$'
+		'^_transient_(timeout_)?mwseo_(gsc|gscq|trends)_[a-f0-9]{32}$'
 	)
 );
 $mwseo_cache_names = array_unique( preg_replace( '/^_transient_(?:timeout_)?/', '', $mwseo_cache_options ) );

@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
  * ID structure: {home}/#/schema/{Type}/{id}.
  * - WebPage @id is the canonical URL.
  * - Organization and WebSite are always id "1".
- * - Person ids are obfuscated (salted hash of the user ID).
+ * - Person ids are stable per user and do not show the user ID. They are not a privacy measure: the hash
+ *   uses only the public site URL, so anyone can recompute them from a user ID.
  * - image / logo / thumbnailUrl are always arrays of ImageObject references.
  */
 class MWSEO_Schema {
@@ -46,7 +47,8 @@ class MWSEO_Schema {
 	}
 
 	/**
-	 * Obfuscated Person id for a user.
+	 * Stable Person id for a user. It hides the plain user ID, nothing more: the seed is the public
+	 * site URL, so the id can be recomputed from a user ID.
 	 *
 	 * @param int $user_id User ID.
 	 * @return string
@@ -249,7 +251,7 @@ class MWSEO_Schema {
 	}
 
 	/**
-	 * Person node for a post author (obfuscated id), or a reference to the hybrid node.
+	 * Person node for a post author (stable id), or a reference to the hybrid node.
 	 *
 	 * @param int $user_id Author ID.
 	 * @return array Reference array with @id.

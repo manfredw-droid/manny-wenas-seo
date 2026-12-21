@@ -65,6 +65,27 @@ class MWSEO_Sitemaps {
 	}
 
 	/**
+	 * URL of one sitemap page, in the form the site can route: the pretty file name, or the
+	 * query-string form on plain permalinks (like index_url()).
+	 *
+	 * @param string $type Sitemap type.
+	 * @param int    $page Page number, 1 for the first.
+	 * @return string
+	 */
+	public static function child_url( $type, $page = 1 ) {
+		$page = max( 1, (int) $page );
+		if ( ! get_option( 'permalink_structure' ) ) {
+			$args = array( 'mwseo_sitemap' => $type );
+			if ( $page > 1 ) {
+				$args['mwseo_page'] = $page;
+			}
+			return add_query_arg( $args, home_url( '/' ) );
+		}
+		$suffix = $page > 1 ? $page : '';
+		return home_url( "/mwseo-{$type}-sitemap{$suffix}.xml" );
+	}
+
+	/**
 	 * Enabled sitemap types.
 	 *
 	 * @return string[]
@@ -131,8 +152,7 @@ class MWSEO_Sitemaps {
 		foreach ( self::types() as $type ) {
 			$pages = self::page_count( $type );
 			for ( $i = 1; $i <= $pages; $i++ ) {
-				$suffix = $i > 1 ? $i : '';
-				echo '<sitemap><loc>' . esc_url( home_url( "/mwseo-{$type}-sitemap{$suffix}.xml" ) ) . "</loc></sitemap>\n";
+				echo '<sitemap><loc>' . esc_url( self::child_url( $type, $i ) ) . "</loc></sitemap>\n";
 			}
 		}
 		echo '</sitemapindex>';
@@ -365,16 +385,18 @@ class MWSEO_Sitemaps {
 				'ID'       => 'DESC',
 			),
 			'has_password'   => false,
+			// Exact noindex rule (see MWSEO_Meta::indexable_where_sql()); the meta query below is its prefilter.
+			'mwseo_indexable_only' => 1,
 			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 				'relation' => 'OR',
 				array(
 					'key'     => '_mwseo_noindex',
 					'compare' => 'NOT EXISTS',
 				),
+				// Any row at all (a value test would drop rows whose value is NULL): the exact rule decides.
 				array(
 					'key'     => '_mwseo_noindex',
-					'value'   => '1',
-					'compare' => '!=',
+					'compare' => 'EXISTS',
 				),
 			),
 		);
@@ -553,10 +575,21 @@ class MWSEO_Sitemaps {
 		$out = '<div class="mwseo-html-sitemap">';
 
 		$out .= '<h2>' . esc_html__( 'Pages', 'manny-wenas-seo' ) . '</h2><ul>';
-		$out .= wp_list_pages(
+		// Pages marked noindex are left out, by the same rule as the XML sitemaps.
+		$page_args = array(
+			'post_type'      => 'page',
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		);
+		$all_pages = get_posts( $page_args );
+		$listed    = get_posts( array_merge( $page_args, array( 'mwseo_indexable_only' => 1, 'meta_query' => self::post_args( array( 'page' ), 1 )['meta_query'] ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+		$out      .= wp_list_pages(
 			array(
 				'title_li' => '',
 				'echo'     => false,
+				'exclude'  => implode( ',', array_map( 'intval', array_diff( $all_pages, $listed ) ) ),
 			)
 		);
 		$out .= '</ul>';
@@ -568,6 +601,7 @@ class MWSEO_Sitemaps {
 					'category'       => $cat->term_id,
 					'posts_per_page' => 100,
 					'post_status'    => 'publish',
+					'mwseo_indexable_only' => 1,
 					'meta_query'     => self::post_args( array( 'post' ), 1 )['meta_query'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 				)
 			);

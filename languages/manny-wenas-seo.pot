@@ -26,7 +26,7 @@ msgstr ""
 
 #. Description of the plugin
 #: manny-wenas-seo.php
-msgid "Lean SEO for WordPress: semantic keyphrase scoring, connected JSON-LD schema, sitemaps, llms.txt, Search Console and AI-agent abilities."
+msgid "Lean SEO for WordPress: keyphrase word-coverage scoring, connected JSON-LD schema, sitemaps, llms.txt, Search Console and AI-agent abilities."
 msgstr ""
 
 #. Author of the plugin
@@ -78,8 +78,13 @@ msgstr ""
 msgid "List low-scoring posts"
 msgstr ""
 
-#: includes/class-mwseo-abilities.php:171
-msgid "Lists published posts and pages whose stored SEO score is below a threshold, lowest first."
+#: includes/class-mwseo-abilities.php
+msgid "Lists published posts and pages whose stored SEO score is below a threshold, lowest first. Scores are stored snapshots: they can be out of date after an import or a direct change to a post's metadata. A post without a focus keyphrase has its keyphrase checks marked not applicable, so its score is out of fewer points and not comparable with the others: see keyphrase_active, or set keyphrase_only."
+msgstr ""
+
+#. translators: %s: field name.
+#: includes/class-mwseo-abilities.php
+msgid "Could not save the %s field."
 msgstr ""
 
 #: includes/class-mwseo-admin.php:66
@@ -161,7 +166,7 @@ msgid "Related keyphrase %d (optional)"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:46
-msgid "Matching is semantic: word order and common variants (plurals, verb forms) count."
+msgid "Matching looks at which words appear, not their order. Common variants (plurals, verb forms) count."
 msgstr ""
 
 #: includes/class-mwseo-companion.php:47
@@ -205,7 +210,7 @@ msgid "Search Console queries (last 28 days)"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:60
-msgid "Trends (7 days)"
+msgid "Trends (7 days, worldwide)"
 msgstr ""
 
 #: includes/class-mwseo-companion.php:61
@@ -875,7 +880,7 @@ msgid "Google Trends indicator"
 msgstr ""
 
 #: includes/class-mwseo-settings.php:95
-msgid "Off by default. When enabled, your focus keyphrase is sent to Google Trends (an external service run by Google) to show a search-interest score in the post editor."
+msgid "Off by default. When enabled, your focus keyphrase is sent to Google Trends (an external service run by Google) to show a worldwide search-interest score for the last 7 days in the post editor."
 msgstr ""
 
 #: includes/class-mwseo-settings.php:98
@@ -1436,18 +1441,28 @@ msgstr ""
 
 #. translators: 1: minimum, 2: maximum number of characters.
 #: includes/class-mwseo-overview.php:629
-msgid "SEO title is not %1$d–%2$d characters"
+msgid "SEO title may be cut off in search results (over %d characters)"
 msgstr ""
 
 #. translators: 1: minimum, 2: maximum number of characters.
 #: includes/class-mwseo-overview.php:631
-msgid "Description is not %1$d–%2$d characters"
+msgid "Description may be cut off in search results (over %d characters)"
+msgstr ""
+
+#. translators: %d: number of characters.
+#: includes/class-mwseo-overview.php
+msgid "SEO title is very short (under %d characters)"
+msgstr ""
+
+#. translators: %d: number of characters.
+#: includes/class-mwseo-overview.php
+msgid "Description is very short (under %d characters)"
 msgstr ""
 
 #: includes/class-mwseo-overview.php:670
-msgid "Check stored SEO titles and descriptions"
+msgid "Look at stored SEO titles and descriptions"
 msgstr ""
 
 #: includes/class-mwseo-overview.php:677
-msgid "Only values stored by Manny Wenas SEO are checked. A field that is not set is found with the filters above."
+msgid "Only values stored by Manny Wenas SEO are looked at. Search results are cut by width, not by characters, so the lengths are a guide. A field that is not set is found with the filters above."
 msgstr ""
