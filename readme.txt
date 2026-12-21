@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -21,7 +21,7 @@ Manny Wenas SEO helps you check how clearly a post describes its subject without
 In the WordPress block editor, Manny Wenas SEO's sidebar shows the score and your H2 and H3 headings at the top, with the tabs Focus, Headings, Checks, Snippet and Advanced below. You can:
 
 * Add one focus keyphrase and up to two related keyphrases.
-* Review checks for the SEO title, meta description, opening text, headings and URL slug.
+* Review checks for the SEO title, meta description, opening text, headings and URL slug, with plain notes on link anchors and image alt text.
 * Set an SEO title, meta description and indexing options.
 * Mark your central articles as Hive content (also known as cornerstone or pillar content).
 * Preview and review your SEO information before saving the post.
@@ -105,6 +105,10 @@ Terms of use: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 1.4.0 =
+* New: the Checks tab notes what it finds in the links and images of the text: links without anchor text, generic anchors such as "click here" or "lees meer", a web address used as the anchor, the same anchor text pointing to different pages, and image alt text that looks like a file name or placeholder ("IMG_1234", "photo.jpg") or is the same on every image. The featured image's alt text is checked too. These are plain observations: they suggest no wording and never change the score. A post without any of them shows nothing.
+* New: the filters `mwseo_notices` (the notices in the Checks tab) and `mwseo_generic_anchors` (the anchor texts reported as generic, for other languages).
 
 = 1.3.1 =
 * Changed: uninstall now also clears the Google OAuth client ID and client secret from the plugin settings. The rest of your settings is still kept. The client secret has no use once the Search Console connection is removed, so it should not stay in the database after the plugin is gone.

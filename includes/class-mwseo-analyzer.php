@@ -269,25 +269,112 @@ class MWSEO_Analyzer {
 	}
 
 	/**
-	 * Count images and those with alt text.
+	 * Every link with the text a reader sees as its anchor.
+	 *
+	 * Skips the same links as links(): in-page, mail and phone links. An image
+	 * link takes the image's alt text as its anchor, which is what a screen
+	 * reader announces.
 	 *
 	 * @param string $html HTML.
-	 * @return array
+	 * @return array[] Each with href, text, internal (bool) and target (the
+	 *                 internal page the link points to, without host or
+	 *                 fragment; empty for external links).
+	 */
+	public static function anchors( $html ) {
+		preg_match_all( '#<a\s([^>]*)>(.*?)</a>#is', $html, $m, PREG_SET_ORDER );
+		$host = self::lower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		$out  = array();
+		foreach ( $m as $a ) {
+			if ( ! preg_match( '#\bhref=(["\'])(.*?)\1#is', $a[1], $h ) ) {
+				continue;
+			}
+			$href = trim( $h[2] );
+			if ( '' === $href || 0 === strpos( $href, '#' ) || 0 === strpos( $href, 'mailto:' ) || 0 === strpos( $href, 'tel:' ) ) {
+				continue;
+			}
+			$text = trim( html_entity_decode( wp_strip_all_tags( $a[2] ), ENT_QUOTES, 'UTF-8' ) );
+			if ( '' === $text && preg_match( '#<img\b[^>]*\balt=(["\'])(.*?)\1#is', $a[2], $alt ) ) {
+				$text = trim( html_entity_decode( $alt[2], ENT_QUOTES, 'UTF-8' ) );
+			}
+			$text      = trim( (string) preg_replace( '/[\s\x{00A0}]+/u', ' ', $text ) );
+			$link_host = self::lower( (string) wp_parse_url( $href, PHP_URL_HOST ) );
+			$internal  = '' === $link_host || $link_host === $host;
+			$target    = '';
+			if ( $internal ) {
+				$target = '/' . trim( (string) wp_parse_url( $href, PHP_URL_PATH ), '/' );
+				$query  = wp_parse_url( $href, PHP_URL_QUERY );
+				if ( $query ) {
+					$target .= '?' . $query;
+				}
+				$target = self::lower( $target );
+			}
+			$out[] = array(
+				'href'     => $href,
+				'text'     => $text,
+				'internal' => $internal,
+				'target'   => $target,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Whether alt text looks like a file name or a placeholder rather than a
+	 * description: "IMG_1234", "photo.jpg", "screenshot", or the file's own name.
+	 *
+	 * @param string $alt Alt text.
+	 * @param string $src Image URL, when known.
+	 * @return bool
+	 */
+	public static function junk_alt( $alt, $src = '' ) {
+		$alt = trim( (string) $alt );
+		if ( '' === $alt ) {
+			return false;
+		}
+		if ( preg_match( '/\.(jpe?g|png|gif|webp|avif|svg|bmp|tiff?)$/i', $alt ) ) {
+			return true;
+		}
+		if ( preg_match( '/^(img|dsc|dscn|dscf|pxl|mvimg|image|images|photo|picture|pic|screenshot|screen shot|untitled|foto|afbeelding)[\s_\-]*\d*$/iu', $alt ) ) {
+			return true;
+		}
+		if ( '' !== $src ) {
+			$name = (string) pathinfo( (string) wp_parse_url( $src, PHP_URL_PATH ), PATHINFO_FILENAME );
+			$name = trim( str_replace( array( '-', '_' ), ' ', self::lower( $name ) ) );
+			$same = trim( str_replace( array( '-', '_' ), ' ', self::lower( $alt ) ) );
+			if ( '' !== $name && $name === $same ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Count images and those with alt text, and how many alts look like file
+	 * names or placeholders.
+	 *
+	 * @param string $html HTML.
+	 * @return array total, with_alt, alts, junk (alts that look like file names or placeholders).
 	 */
 	public static function images( $html ) {
 		preg_match_all( '#<img\b[^>]*>#i', $html, $m );
 		$with = 0;
+		$junk = 0;
 		$alts = array();
 		foreach ( $m[0] as $img ) {
 			if ( preg_match( '#\balt=(["\'])(.*?)\1#is', $img, $a ) && '' !== trim( $a[2] ) ) {
 				++$with;
 				$alts[] = trim( $a[2] );
+				$src    = preg_match( '#\bsrc=(["\'])(.*?)\1#is', $img, $s ) ? $s[2] : '';
+				if ( self::junk_alt( $a[2], $src ) ) {
+					++$junk;
+				}
 			}
 		}
 		return array(
 			'total'    => count( $m[0] ),
 			'with_alt' => $with,
 			'alts'     => $alts,
+			'junk'     => $junk,
 		);
 	}
 }

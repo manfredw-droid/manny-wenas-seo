@@ -45,7 +45,7 @@ jobs:
           find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: PHP tests without WordPress
         run: |
-          for f in uninstall-preservation rest-score-snapshot schema-word-count related-without-focus slug-unavailable hive-labels; do
+          for f in uninstall-preservation rest-score-snapshot schema-word-count related-without-focus slug-unavailable hive-labels link-image-notices; do
             echo "::group::$f"; php "tests/$f.php"; echo "::endgroup::"
           done
       - name: JavaScript tests without WordPress

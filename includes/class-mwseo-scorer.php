@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * keyphrase, no related keyphrases, no images, no subheadings, no slug yet) are
  * marked N/A: they are left out of the maximum and the score is rescaled, so they
  * neither add nor remove points. Advisory notices (fewer than 300 words, no
- * external link) never change the score.
+ * external link, and observations about link anchors and image alt text) never
+ * change the score.
  *
  * Every sub-score is its own method so it can be tested or overridden alone.
  */
@@ -155,12 +156,13 @@ final class MWSEO_Scorer {
 		$in = wp_parse_args(
 			$in,
 			array(
-				'title'   => '',
-				'desc'    => '',
-				'slug'    => '',
-				'focus'   => '',
-				'related' => array(),
-				'content' => '',
+				'title'    => '',
+				'desc'     => '',
+				'slug'     => '',
+				'focus'    => '',
+				'related'  => array(),
+				'content'  => '',
+				'featured' => null,
 			)
 		);
 
@@ -189,6 +191,8 @@ final class MWSEO_Scorer {
 			'headings'   => MWSEO_Analyzer::headings( $html ),
 			'links'      => MWSEO_Analyzer::links( $html ),
 			'images'     => MWSEO_Analyzer::images( $html ),
+			'anchors'    => MWSEO_Analyzer::anchors( $html ),
+			'featured'   => is_array( $in['featured'] ) ? $in['featured'] : null,
 		);
 	}
 
@@ -479,7 +483,7 @@ final class MWSEO_Scorer {
 		);
 	}
 
-	// ---- Technical (15) --------------------------------------------------------
+	// ---- Technical (11) ----------------------------------------------------------
 
 	/**
 	 * Technical section.
@@ -601,6 +605,157 @@ final class MWSEO_Scorer {
 		}
 		if ( 0 === $ctx['links']['external'] && $ctx['word_count'] > 0 ) {
 			$out[] = __( 'No external links detected.', 'manny-wenas-seo' );
+		}
+		$out = array_merge( $out, self::link_image_notices( $ctx ) );
+
+		/**
+		 * Filters the advisory notices shown in the Checks tab. Notices never change the score.
+		 *
+		 * @param string[] $out Notices.
+		 * @param array    $ctx Analysis context.
+		 */
+		$filtered = apply_filters( 'mwseo_notices', $out, $ctx );
+		return is_array( $filtered ) ? array_values( $filtered ) : $out;
+	}
+
+	/**
+	 * Anchor texts that say nothing about where the link goes. Lower case, and
+	 * filterable for other languages.
+	 *
+	 * @return string[]
+	 */
+	public static function generic_anchors() {
+		$list = array(
+			'click here',
+			'here',
+			'read more',
+			'more',
+			'learn more',
+			'this link',
+			'link',
+			'continue reading',
+			'klik hier',
+			'hier',
+			'lees meer',
+			'meer',
+			'meer lezen',
+			'deze link',
+			'lees verder',
+		);
+		/**
+		 * Filters the anchor texts that are reported as generic.
+		 *
+		 * @param string[] $list Anchor texts, lower case.
+		 */
+		$list = apply_filters( 'mwseo_generic_anchors', $list );
+		return array_values( array_unique( array_filter( array_map( array( __CLASS__, 'anchor_key' ), (array) $list ) ) ) );
+	}
+
+	/**
+	 * Anchor text in comparable form: lower case, without punctuation around it.
+	 *
+	 * @param string $text Anchor text.
+	 * @return string
+	 */
+	private static function anchor_key( $text ) {
+		return MWSEO_Analyzer::lower( (string) preg_replace( '/^[\p{P}\p{Z}\s]+|[\p{P}\p{Z}\s]+$/u', '', (string) $text ) );
+	}
+
+	/**
+	 * Quote up to three texts for a notice.
+	 *
+	 * @param string[] $texts Texts.
+	 * @return string
+	 */
+	private static function quoted( array $texts ) {
+		$shown = array_map(
+			static function ( $text ) {
+				return '“' . $text . '”';
+			},
+			array_slice( array_values( $texts ), 0, 3 )
+		);
+		return implode( ', ', $shown ) . ( count( $texts ) > 3 ? ', …' : '' );
+	}
+
+	/**
+	 * Observations about the links and images in the text. They read like a
+	 * reporter's notes: what was found and how many, never what to write instead,
+	 * and they never change the score. A post without any of them gets nothing.
+	 *
+	 * @param array $ctx Context.
+	 * @return string[]
+	 */
+	private static function link_image_notices( array $ctx ) {
+		$out = array();
+
+		$generic_list = self::generic_anchors();
+		$empty        = 0;
+		$bare         = 0;
+		$generic      = 0;
+		$generic_text = array();
+		$by_text      = array();
+		foreach ( $ctx['anchors'] as $a ) {
+			$key = self::anchor_key( $a['text'] );
+			if ( '' === $key ) {
+				++$empty;
+			} elseif ( preg_match( '#^(https?://|www\.)\S+$#i', trim( $a['text'] ) ) ) {
+				++$bare;
+			} elseif ( in_array( $key, $generic_list, true ) ) {
+				++$generic;
+				$generic_text[ $key ] = $a['text'];
+			} elseif ( $a['internal'] ) {
+				if ( ! isset( $by_text[ $key ] ) ) {
+					$by_text[ $key ] = array(
+						'text'    => $a['text'],
+						'targets' => array(),
+					);
+				}
+				$by_text[ $key ]['targets'][ $a['target'] ] = true;
+			}
+		}
+
+		if ( $empty > 0 ) {
+			/* translators: %d: number of links */
+			$out[] = sprintf( _n( '%d link has no anchor text.', '%d links have no anchor text.', $empty, 'manny-wenas-seo' ), $empty );
+		}
+		if ( $generic > 0 ) {
+			/* translators: 1: number of links, 2: the anchor texts, in quotes */
+			$out[] = sprintf( _n( '%1$d link uses generic anchor text: %2$s.', '%1$d links use generic anchor text: %2$s.', $generic, 'manny-wenas-seo' ), $generic, self::quoted( array_values( $generic_text ) ) );
+		}
+		if ( $bare > 0 ) {
+			/* translators: %d: number of links */
+			$out[] = sprintf( _n( '%d link uses a web address as its anchor text.', '%d links use a web address as their anchor text.', $bare, 'manny-wenas-seo' ), $bare );
+		}
+
+		$ambiguous = array();
+		foreach ( $by_text as $entry ) {
+			if ( count( $entry['targets'] ) > 1 ) {
+				$ambiguous[] = $entry['text'];
+			}
+		}
+		if ( $ambiguous ) {
+			/* translators: 1: number of anchor texts, 2: the anchor texts, in quotes */
+			$out[] = sprintf( _n( '%1$d anchor text is used for links to different pages: %2$s.', '%1$d anchor texts are used for links to different pages: %2$s.', count( $ambiguous ), 'manny-wenas-seo' ), count( $ambiguous ), self::quoted( $ambiguous ) );
+		}
+
+		$images = $ctx['images'];
+		if ( $images['junk'] > 0 ) {
+			/* translators: %d: number of images */
+			$out[] = sprintf( _n( '%d image has alt text that looks like a file name or placeholder.', '%d images have alt text that looks like a file name or placeholder.', $images['junk'], 'manny-wenas-seo' ), $images['junk'] );
+		}
+		if ( $images['total'] >= 3 && $images['with_alt'] === $images['total'] && 1 === count( array_unique( array_map( array( 'MWSEO_Analyzer', 'lower' ), $images['alts'] ) ) ) ) {
+			/* translators: %d: number of images */
+			$out[] = sprintf( _n( 'All %d images have the same alt text.', 'All %d images have the same alt text.', $images['total'], 'manny-wenas-seo' ), $images['total'] );
+		}
+
+		$featured = $ctx['featured'];
+		if ( $featured && ! empty( $featured['id'] ) ) {
+			$alt = isset( $featured['alt'] ) ? trim( (string) $featured['alt'] ) : '';
+			if ( '' === $alt ) {
+				$out[] = __( 'The featured image has no alt text.', 'manny-wenas-seo' );
+			} elseif ( MWSEO_Analyzer::junk_alt( $alt, isset( $featured['src'] ) ? (string) $featured['src'] : '' ) ) {
+				$out[] = __( 'The featured image has alt text that looks like a file name or placeholder.', 'manny-wenas-seo' );
+			}
 		}
 		return $out;
 	}

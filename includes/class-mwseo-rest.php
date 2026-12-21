@@ -143,12 +143,13 @@ class MWSEO_Rest {
 		$related = array_map( 'sanitize_text_field', (array) $req->get_param( 'related' ) );
 		$result  = MWSEO_Analyzer::analyze(
 			array(
-				'title'   => sanitize_text_field( (string) $req->get_param( 'title' ) ),
-				'desc'    => sanitize_textarea_field( (string) $req->get_param( 'desc' ) ),
-				'slug'    => sanitize_title( (string) $req->get_param( 'slug' ) ),
-				'focus'   => sanitize_text_field( (string) $req->get_param( 'focus' ) ),
-				'related' => $related,
-				'content' => wp_kses_post( (string) $req->get_param( 'content' ) ),
+				'title'    => sanitize_text_field( (string) $req->get_param( 'title' ) ),
+				'desc'     => sanitize_textarea_field( (string) $req->get_param( 'desc' ) ),
+				'slug'     => sanitize_title( (string) $req->get_param( 'slug' ) ),
+				'focus'    => sanitize_text_field( (string) $req->get_param( 'focus' ) ),
+				'related'  => $related,
+				'content'  => wp_kses_post( (string) $req->get_param( 'content' ) ),
+				'featured' => self::featured_image( (int) $req->get_param( 'featured_media' ) ),
 			)
 		);
 		// The editor's snippet preview: computed by the same code that prints the tags, from the unsaved
@@ -200,13 +201,32 @@ class MWSEO_Rest {
 
 		return MWSEO_Analyzer::analyze(
 			array(
-				'title'   => MWSEO_Meta::get( $id, 'title' ),
-				'desc'    => MWSEO_Meta::get( $id, 'desc' ),
-				'slug'    => $post->post_name,
-				'focus'   => MWSEO_Meta::get( $id, 'focus' ),
-				'related' => MWSEO_Meta::get( $id, 'related' ),
-				'content' => $content,
+				'title'    => MWSEO_Meta::get( $id, 'title' ),
+				'desc'     => MWSEO_Meta::get( $id, 'desc' ),
+				'slug'     => $post->post_name,
+				'focus'    => MWSEO_Meta::get( $id, 'focus' ),
+				'related'  => MWSEO_Meta::get( $id, 'related' ),
+				'content'  => $content,
+				'featured' => self::featured_image( (int) get_post_thumbnail_id( $post ) ),
 			)
+		);
+	}
+
+	/**
+	 * The featured image's alt text, for the analysis. Null without a usable image.
+	 *
+	 * @param int $attachment_id Attachment ID, 0 for none.
+	 * @return array|null id, alt and src.
+	 */
+	private static function featured_image( $attachment_id ) {
+		$attachment_id = absint( $attachment_id );
+		if ( ! $attachment_id || 'attachment' !== get_post_type( $attachment_id ) ) {
+			return null;
+		}
+		return array(
+			'id'  => $attachment_id,
+			'alt' => trim( (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ),
+			'src' => (string) wp_get_attachment_url( $attachment_id ),
 		);
 	}
 
