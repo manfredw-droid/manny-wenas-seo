@@ -3,7 +3,7 @@
  * Plugin Name:       Manny Wenas SEO
  * Plugin URI:        https://mannywenas.com
  * Description:       Lean SEO for WordPress: keyphrase word-coverage scoring, connected JSON-LD schema, sitemaps, llms.txt, Search Console and AI-agent abilities.
- * Version:           1.4.1
+ * Version:           1.4.0
  * Requires at least: 6.4
  * Requires PHP:      8.2
  * Author:            Manny Wenas
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'MWSEO_VERSION', '1.4.1' );
+define( 'MWSEO_VERSION', '1.4.0' );
 define( 'MWSEO_FILE', __FILE__ );
 define( 'MWSEO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MWSEO_URL', plugin_dir_url( __FILE__ ) );

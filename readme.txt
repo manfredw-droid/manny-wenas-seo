@@ -5,7 +5,7 @@ Tags: seo, schema, sitemap, llms.txt, search console
 Requires at least: 6.4
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.4.1
+Stable tag: 1.4.0
 License: GPLv2 or later
 
 SEO guidance for the WordPress block editor, with metadata, schema and sitemaps, without a keyword-density target.
@@ -109,8 +109,6 @@ Privacy policy: https://policies.google.com/privacy
 = 1.4.0 =
 * New: the Checks tab notes what it finds in the links and images of the text: links without anchor text, generic anchors such as "click here" or "lees meer", a web address used as the anchor, the same anchor text pointing to different pages, and image alt text that looks like a file name or placeholder ("IMG_1234", "photo.jpg") or is the same on every image. The featured image's alt text is checked too. These are plain observations: they suggest no wording and never change the score. A post without any of them shows nothing.
 * New: the filters `mwseo_notices` (the notices in the Checks tab) and `mwseo_generic_anchors` (the anchor texts reported as generic, for other languages).
-
-= 1.4.1 =
 * Changed: a new installation now starts with the optional output off: the News, image, video, category, tag and author sitemaps, the HTML sitemap and /llms.txt. You switch on what you want in the settings. The sitemap of posts and pages is always there, and robots.txt still points to it. A site that is already set up keeps what it was running; nothing changes for it.
 * Changed: the keyphrase field says what the matching does: it looks at which words appear, not their order, and common variants count. It no longer calls this "semantic". The plugin description says the same.
 * Changed: the Trends line in the editor is labelled "worldwide", because that is what Google Trends is asked for.
