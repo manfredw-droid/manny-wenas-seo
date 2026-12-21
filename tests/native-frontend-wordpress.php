@@ -3,6 +3,8 @@
 require $argv[1];
 if(strpos($wpdb->prefix,'equinox_')!==0)throw new RuntimeException('Disposable equinox_ prefix required');
 wp_set_current_user(1); switch_theme('twentytwentyfive'); update_option('blog_public',1);
+// llms.txt is off by default on a fresh install (1.4.1); this smoke test needs it on.
+$mwseo_opts=get_option(MWSEO_Options::KEY,array());$mwseo_opts['llms_enabled']=1;update_option(MWSEO_Options::KEY,$mwseo_opts);MWSEO_Options::flush();
 $failures=0; $checks=0;
 function smoke($ok,$label){global $failures,$checks;++$checks;if(!$ok)++$failures;echo($ok?'PASS ':'FAIL ').$label."\n";}
 function fetch_smoke($path){$r=wp_remote_get(home_url($path),array('timeout'=>20));if(is_wp_error($r))throw new RuntimeException($r->get_error_message());return wp_remote_retrieve_body($r);}
