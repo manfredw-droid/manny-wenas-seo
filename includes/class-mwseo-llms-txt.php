@@ -135,6 +135,12 @@ class MWSEO_Llms_Txt {
 	 */
 	public static function regenerate() {
 		self::flush();
+		// llms.txt is optional output. While it is off nothing is built, and a snapshot left from an
+		// earlier time it was on is removed.
+		if ( ! MWSEO_Options::get( 'llms_enabled' ) ) {
+			delete_option( self::OPTION );
+			return;
+		}
 		update_option( self::OPTION, self::build(), false );
 	}
 

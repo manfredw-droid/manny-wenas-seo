@@ -121,6 +121,7 @@ Privacy policy: https://policies.google.com/privacy
 * Changed: comments about the Person ids in the structured data no longer suggest privacy; the ids hide the user ID, nothing more.
 * Changed: the SEO Overview no longer treats a title outside 50-60 characters or a description outside 120-155 as something to find. It now says what it sees: a title over 60 characters or a description over 155 may be cut off in search results, and a title under 20 or a description under 70 is very short, most likely a field left half filled in. Nothing in between is flagged. A template variable left in the text is still found. Saved filter links keep working.
 * Changed: /llms.txt is kept for up to ten minutes, so a crawler asking for it repeatedly does not make the site rebuild it each time. Saving or deleting a post, a change to its robots, title, description or Hive content setting, and saving the settings clear it at once.
+* Fixed: while /llms.txt is switched off, the plugin no longer builds it in the background each week (or when you save the settings), and removes the stored copy it kept from an earlier time it was on.
 * Fixed: the HTML sitemap now leaves out pages marked noindex, like the XML sitemaps.
 * Fixed: a post whose robots value is stored as an empty database value (NULL) is no longer dropped from the sitemaps and /llms.txt.
 * Fixed: backslashes in a title, description or keyphrase saved through the SEO abilities are kept.
